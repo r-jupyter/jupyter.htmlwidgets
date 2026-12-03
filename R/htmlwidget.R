@@ -457,7 +457,7 @@ read_resource <- function(name, version, src, path) {
 register_dependencies <- function(dependencies) {
   dependencies <- htmltools::resolveDependencies(dependencies)
 
-  hera::http_start()
+  http_start()
 
   lapply(dependencies, function(dep) {
     directory <- dep$src$file
@@ -479,7 +479,7 @@ register_dependencies <- function(dependencies) {
       gsub("[^A-Za-z0-9._-]", "-", dep$version)
     )
 
-    hera::http_add_resource_path(prefix, directory)
+    http_add_resource_path(prefix, directory)
 
     list(
       name = dep$name,
@@ -493,6 +493,6 @@ register_dependencies <- function(dependencies) {
 
 resource_urls <- function(prefix, files) {
   vapply(files, function(file) {
-    hera::http_url(paste(prefix, file, sep = "/"))
+    http_url(paste(prefix, file, sep = "/"))
   }, character(1), USE.NAMES = FALSE)
 }
