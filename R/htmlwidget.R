@@ -396,22 +396,22 @@ Widget <- R6::R6Class(
 
 #' @export
 mime_types.Widget <- function(x) {
-  c("text/plain", "application/vnd.jupyter.r-htmlwidget+json")
+  c("text/plain", "application/vnd.r-jupyter.htmlwidget+json")
 }
 
 #' @export
 mime_types.WidgetView <- function(x) {
-  c("text/plain", "application/vnd.jupyter.r-htmlwidget+json")
+  c("text/plain", "application/vnd.r-jupyter.htmlwidget+json")
 }
 
 #' @export
 mime_bundle.Widget <- function(x, mimetypes = mime_types(x), ...) {
 
-  mime <- "application/vnd.jupyter.r-htmlwidget+json"
+  mime <- "application/vnd.r-jupyter.htmlwidget+json"
   if (!(mime %in% mimetypes)) {
     return(list(
       data = list(
-        "text/plain" = "HTML widget requires support for application/vnd.jupyter.r-htmlwidget+json"
+        "text/plain" = "HTML widget requires support for application/vnd.r-jupyter.htmlwidget+json"
       ),
       metadata = list()
     ))
@@ -431,10 +431,10 @@ mime_bundle.WidgetView <- function(x, mimetypes = mime_types(x), ...) {
   metadata <- list()
 
   if ("text/plain" %in% mimetypes) {
-    data[["text/plain"]] <- "HTML widget requires support for application/vnd.jupyter.r-htmlwidget+json"
+    data[["text/plain"]] <- "HTML widget requires support for application/vnd.r-jupyter.htmlwidget+json"
   }
 
-  mime <- "application/vnd.jupyter.r-htmlwidget+json"
+  mime <- "application/vnd.r-jupyter.htmlwidget+json"
   if (mime %in% mimetypes) {
     data[[mime]] <- list(comm_id = x$comm$id)
   }
