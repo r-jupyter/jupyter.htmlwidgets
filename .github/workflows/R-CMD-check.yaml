@@ -25,6 +25,9 @@ jobs:
           - {os: ubuntu-latest, r: 'release'}
           # The oldest R that DESCRIPTION accepts: change both together.
           - {os: ubuntu-latest, r: '4.5.0'}
+        # macOS runners are scarce, and the package is checked on macOS
+        # locally: macOS runs on main and on demand, not on pull requests.
+        exclude: ${{ github.event_name == 'pull_request' && fromJSON('[{"config":{"os":"macos-latest","r":"release"}}]') || fromJSON('[]') }}
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
