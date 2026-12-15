@@ -11,11 +11,13 @@ Description: Display interactive HTML widgets in Jupyter notebooks
     created with the htmlwidgets package and communicating between
     R and JavaScript through Jupyter comms, including Shiny-compatible
     inputs and custom messages without requiring a Shiny server.
-URL: https://github.com/r-jupyter/jupyterlab-r-htmlwidget
-BugReports: https://github.com/r-jupyter/jupyterlab-r-htmlwidget/issues
+URL: https://github.com/r-jupyter/jupyter.htmlwidgets
+BugReports: https://github.com/r-jupyter/jupyter.htmlwidgets/issues
 License: MIT + file LICENSE
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
+Depends:
+    R (>= 4.5.0)
 Imports:
     cli,
     glue,
