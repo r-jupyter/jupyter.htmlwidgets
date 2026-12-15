@@ -38,3 +38,8 @@ test_that("views need a kernel", {
   widget <- Widget$new(fake_htmlwidget())
   expect_error(widget$new_view(), class = "hera_xeusr_unavailable")
 })
+
+test_that("the comm speaks version 1 of the protocol", {
+  expect_identical(widget_comm_target, "r-jupyter.htmlwidget")
+  expect_identical(widget_protocol_version, 1L)
+})

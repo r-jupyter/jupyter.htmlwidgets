@@ -4,6 +4,13 @@
 #' @importFrom rlang exec
 NULL
 
+# The comm to the JupyterLab extension jupyterlab-r-htmlwidget, and the
+# version of the protocol this package speaks over it (PROTOCOL.md in the
+# extension's repository). The extension closes comms of versions it does
+# not know, and the widget then shows as text.
+widget_comm_target <- "r-jupyter.htmlwidget"
+widget_protocol_version <- 1L
+
 # The MIME type the JupyterLab extension renders, and the text shown where it
 # cannot be.
 widget_mime_type <- "application/vnd.r-jupyter.htmlwidget+json"
@@ -23,7 +30,7 @@ WidgetView <- R6::R6Class("WidgetView",
     #' @param widget a Widget instance
     initialize = function(widget) {
       private$widget_ <- widget
-      private$comm_ <- hera::comm_new("xeus-r.htmlwidget")
+      private$comm_ <- hera::comm_new(widget_comm_target)
       private$comm_id_ <- private$comm_$id
       private$comm_$on_message(function(message) {
         private$handle_message(message$content$data)
@@ -32,7 +39,7 @@ WidgetView <- R6::R6Class("WidgetView",
         private$cleanup()
       })
       private$closed_ <- FALSE
-      private$comm_$open()
+      private$comm_$open(data = list(version = widget_protocol_version))
     },
 
     #' @description Explicitely close the view
@@ -452,7 +459,10 @@ mime_bundle.WidgetView <- function(x, mimetypes = mime_types(x), ...) {
 
   bundle <- widget_text_bundle(mimetypes)
   if (widget_mime_type %in% mimetypes) {
-    bundle$data[[widget_mime_type]] <- list(comm_id = x$comm$id)
+    bundle$data[[widget_mime_type]] <- list(
+      comm_id = x$comm$id,
+      version = widget_protocol_version
+    )
   }
 
   bundle
