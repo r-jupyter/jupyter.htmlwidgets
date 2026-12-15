@@ -1,19 +1,18 @@
-.hera_http <- new.env(parent = emptyenv())
-.hera_http$server <- NULL
-.hera_http$port <- NULL
-.hera_http$paths <- list()
+.widget_http <- new.env(parent = emptyenv())
+.widget_http$server <- NULL
+.widget_http$port <- NULL
+.widget_http$paths <- list()
 
-#' Start Hera's HTTP server
+#' Start the package's HTTP server
 #'
 #' Starts one loopback HTTP server per R process. Repeated calls return
 #' the same base URL. The URL is reachable from the kernel host; remote
 #' JupyterLab clients require an appropriate proxy.
 #' 
-#' @rdname http
-#' @export
+#' @noRd
 http_start <- function() {
-  if (!is.null(.hera_http$server)) {
-    return(sprintf("http://127.0.0.1:%d", .hera_http$port))
+  if (!is.null(.widget_http$server)) {
+    return(sprintf("http://127.0.0.1:%d", .widget_http$port))
   }
 
   port <- httpuv::randomPort()
@@ -25,11 +24,11 @@ http_start <- function() {
     staticPaths = list()
   )
   server <- httpuv::startServer("127.0.0.1", port, app)
-  if (length(.hera_http$paths) > 0L) {
-    server$setStaticPath(.list = .hera_http$paths)
+  if (length(.widget_http$paths) > 0L) {
+    server$setStaticPath(.list = .widget_http$paths)
   }
-  .hera_http$server <- server
-  .hera_http$port <- port
+  .widget_http$server <- server
+  .widget_http$port <- port
   sprintf("http://127.0.0.1:%d", port)
 }
 
@@ -37,8 +36,7 @@ http_start <- function() {
 #' @param prefix Single URL path segment, e.g. "leaflet".
 #' @param directory Existing local directory.
 #'
-#' @rdname http
-#' @export
+#' @noRd
 http_add_resource_path <- function(prefix, directory) {
   if (!is.character(prefix) || length(prefix) != 1L || is.na(prefix) ||
       !grepl("^[A-Za-z0-9][A-Za-z0-9._-]*$", prefix) ||
@@ -50,12 +48,12 @@ http_add_resource_path <- function(prefix, directory) {
     stop("`directory` must be an existing directory.", call. = FALSE)
   }
   directory <- normalizePath(directory, winslash = "/", mustWork = TRUE)
-  if (is.null(.hera_http$paths[[prefix]])) {
+  if (is.null(.widget_http$paths[[prefix]])) {
     path <- httpuv::staticPath(directory, indexhtml = FALSE)
-    .hera_http$paths[[prefix]] <- path
+    .widget_http$paths[[prefix]] <- path
 
-    if (!is.null(.hera_http$server)) {
-        .hera_http$server$setStaticPath(.list = .hera_http$paths)
+    if (!is.null(.widget_http$server)) {
+        .widget_http$server$setStaticPath(.list = .widget_http$paths)
     }
 
   }
@@ -66,8 +64,7 @@ http_add_resource_path <- function(prefix, directory) {
 #' Build a URL for a registered static resource
 #' @param path Relative path beginning with the registered prefix.
 #' 
-#' @rdname http
-#' @export
+#' @noRd
 http_url <- function(path) {
   if (!is.character(path) || length(path) != 1L || is.na(path) ||
       startsWith(path, "/") || grepl("[?#]", path) ||
@@ -75,7 +72,7 @@ http_url <- function(path) {
     stop("`path` must be a safe relative resource path.", call. = FALSE)
   }
   parts <- strsplit(path, "/", fixed = TRUE)[[1L]]
-  if (is.null(.hera_http$paths[[parts[[1L]]]])) {
+  if (is.null(.widget_http$paths[[parts[[1L]]]])) {
     stop("Resource prefix is not registered: ", parts[[1L]], call. = FALSE)
   }
   base <- http_start()
@@ -83,16 +80,15 @@ http_url <- function(path) {
   paste0(base, "/", paste(encoded, collapse = "/"))
 }
 
-#' Stop Hera's HTTP server and clear resource registrations
+#' Stop the package's HTTP server and clear resource registrations
 #' 
-#' @rdname http
-#' @export
+#' @noRd
 http_stop <- function() {
-  if (!is.null(.hera_http$server)) {
-    .hera_http$server$stop()
+  if (!is.null(.widget_http$server)) {
+    .widget_http$server$stop()
   }
-  .hera_http$server <- NULL
-  .hera_http$port <- NULL
-  .hera_http$paths <- list()
+  .widget_http$server <- NULL
+  .widget_http$port <- NULL
+  .widget_http$paths <- list()
   invisible(NULL)
 }

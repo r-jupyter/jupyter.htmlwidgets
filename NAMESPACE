@@ -2,12 +2,16 @@
 
 S3method(mime_bundle,Widget)
 S3method(mime_bundle,WidgetView)
+S3method(mime_bundle,htmlwidget)
 S3method(mime_types,Widget)
 S3method(mime_types,WidgetView)
+S3method(mime_types,htmlwidget)
 export(Widget)
 export(WidgetView)
-import(hera)
-importFrom(cli,cli_abort)
+importFrom(R6,R6Class)
 importFrom(glue,glue)
-importFrom(rlang,caller_env)
+importFrom(hera,
+  mime_bundle,
+  mime_types
+)
 importFrom(rlang,exec)

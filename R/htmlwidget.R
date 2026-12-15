@@ -1,8 +1,16 @@
-#' @import hera
+#' @importFrom hera mime_bundle mime_types
+#' @importFrom R6 R6Class
 #' @importFrom glue glue
-#' @importFrom cli cli_abort
-#' @importFrom rlang caller_env exec
+#' @importFrom rlang exec
 NULL
+
+# The MIME type the JupyterLab extension renders, and the text shown where it
+# cannot be.
+widget_mime_type <- "application/vnd.r-jupyter.htmlwidget+json"
+widget_text <- paste(
+  "HTML widget requires support for",
+  widget_mime_type
+)
 
 #' html widget view
 #'
@@ -15,7 +23,7 @@ WidgetView <- R6::R6Class("WidgetView",
     #' @param widget a Widget instance
     initialize = function(widget) {
       private$widget_ <- widget
-      private$comm_ <- CommManager$new_comm("xeus-r.htmlwidget")
+      private$comm_ <- hera::comm_new("xeus-r.htmlwidget")
       private$comm_id_ <- private$comm_$id
       private$comm_$on_message(function(message) {
         private$handle_message(message$content$data)
@@ -394,27 +402,39 @@ Widget <- R6::R6Class(
   )
 )
 
+# A widget is shown in a view, over a comm: without comms, as outside a
+# kernel, only its text is.
+can_show_widget <- function(mimetypes) {
+  widget_mime_type %in% mimetypes && hera::xeusr_has_capability("comm")
+}
+
+widget_text_bundle <- function(mimetypes) {
+  data <- list()
+  if ("text/plain" %in% mimetypes) {
+    data[["text/plain"]] <- widget_text
+  }
+  list(data = data, metadata = list())
+}
+
 #' @export
 mime_types.Widget <- function(x) {
-  c("text/plain", "application/vnd.r-jupyter.htmlwidget+json")
+  c("text/plain", widget_mime_type)
 }
 
 #' @export
 mime_types.WidgetView <- function(x) {
-  c("text/plain", "application/vnd.r-jupyter.htmlwidget+json")
+  c("text/plain", widget_mime_type)
+}
+
+#' @export
+mime_types.htmlwidget <- function(x) {
+  c("text/plain", widget_mime_type)
 }
 
 #' @export
 mime_bundle.Widget <- function(x, mimetypes = mime_types(x), ...) {
-
-  mime <- "application/vnd.r-jupyter.htmlwidget+json"
-  if (!(mime %in% mimetypes)) {
-    return(list(
-      data = list(
-        "text/plain" = "HTML widget requires support for application/vnd.r-jupyter.htmlwidget+json"
-      ),
-      metadata = list()
-    ))
+  if (!can_show_widget(mimetypes)) {
+    return(widget_text_bundle(mimetypes))
   }
 
   view <- x$new_view()
@@ -424,22 +444,27 @@ mime_bundle.Widget <- function(x, mimetypes = mime_types(x), ...) {
 #' @export
 mime_bundle.WidgetView <- function(x, mimetypes = mime_types(x), ...) {
   if (x$is_closed()) {
-    stop("Cannot display a closed WidgetView")
+    cli::cli_abort(
+      "Can't display a closed {.cls WidgetView}.",
+      class = "jupyter_htmlwidgets_closed_view"
+    )
   }
 
-  data <- list()
-  metadata <- list()
-
-  if ("text/plain" %in% mimetypes) {
-    data[["text/plain"]] <- "HTML widget requires support for application/vnd.r-jupyter.htmlwidget+json"
+  bundle <- widget_text_bundle(mimetypes)
+  if (widget_mime_type %in% mimetypes) {
+    bundle$data[[widget_mime_type]] <- list(comm_id = x$comm$id)
   }
 
-  mime <- "application/vnd.r-jupyter.htmlwidget+json"
-  if (mime %in% mimetypes) {
-    data[[mime]] <- list(comm_id = x$comm$id)
+  bundle
+}
+
+#' @export
+mime_bundle.htmlwidget <- function(x, mimetypes = mime_types(x), ...) {
+  if (!can_show_widget(mimetypes)) {
+    return(widget_text_bundle(mimetypes))
   }
 
-  list(data = data, metadata = metadata)
+  mime_bundle(Widget$new(x), mimetypes = mimetypes, ...)
 }
 
 read_resource <- function(name, version, src, path) {

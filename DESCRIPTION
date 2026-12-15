@@ -16,10 +16,20 @@ BugReports: https://github.com/r-jupyter/jupyterlab-r-htmlwidget/issues
 License: MIT + file LICENSE
 Encoding: UTF-8
 Roxygen: list(markdown = TRUE)
-RoxygenNote: 7.3.3
-Imports: 
-    hera (>= 0.6.0.9008),
+Imports:
+    cli,
     glue,
-    jsonlite, 
-    cli, 
+    hera (>= 0.7.0.9000),
+    htmltools,
+    httpuv,
+    jsonlite,
+    R6,
     rlang
+Suggests:
+    htmlwidgets,
+    testthat (>= 3.0.0),
+    withr
+Config/testthat/edition: 3
+Remotes:
+    r-jupyter/hera
+Config/roxygen2/version: 8.1.0
