@@ -22,9 +22,9 @@ widget_text <- paste(
 #' html widget view
 #'
 #' @export
-WidgetView <- R6::R6Class("WidgetView",
+WidgetView <- R6::R6Class(
+  "WidgetView",
   public = list(
-
     #' @description create a new view for the widget
     #'
     #' @param widget a Widget instance
@@ -84,25 +84,29 @@ WidgetView <- R6::R6Class("WidgetView",
   ),
 
   active = list(
-
     #' @field id read-only dom id for this widget view
     id = function(value) {
-      if (!missing(value)) stop("<WidgetView>$id is ready only")
+      if (!missing(value)) {
+        stop("<WidgetView>$id is ready only")
+      }
       private$id_
     },
 
     #' @field widget read-only Widget instance
     widget = function(value) {
-      if (!missing(value)) stop("<WidgetView>$widget is ready only")
+      if (!missing(value)) {
+        stop("<WidgetView>$widget is ready only")
+      }
       private$widget_
     },
 
     #' @field comm read-only comm for this view
     comm = function(value) {
-      if (!missing(value)) stop("<WidgetView>$comm is ready only")
+      if (!missing(value)) {
+        stop("<WidgetView>$comm is ready only")
+      }
       private$comm_
     }
-
   ),
 
   private = list(
@@ -134,10 +138,12 @@ WidgetView <- R6::R6Class("WidgetView",
         n = file.info(path)$size
       )
 
-      private$comm_$send(data = list(
-        method = "runtime",
-        content = jsonlite::base64_enc(content)
-      ))
+      private$comm_$send(
+        data = list(
+          method = "runtime",
+          content = jsonlite::base64_enc(content)
+        )
+      )
     },
 
     send_dependencies = function() {
@@ -166,10 +172,12 @@ WidgetView <- R6::R6Class("WidgetView",
         )
       })
 
-      private$comm_$send(data = list(
-        method = "dependencies",
-        dependencies = dependencies
-      ))
+      private$comm_$send(
+        data = list(
+          method = "dependencies",
+          dependencies = dependencies
+        )
+      )
     },
 
     handle_message = function(data) {
@@ -177,13 +185,16 @@ WidgetView <- R6::R6Class("WidgetView",
         return(invisible(NULL))
       }
 
-      switch(data$method,
+      switch(
+        data$method,
         initialized = {
           private$id_ <- data$id
         },
         input = {
           private$widget_$handle_input(
-            data$name, data$value, self
+            data$name,
+            data$value,
+            self
           )
         },
         init = private$send_init(),
@@ -203,10 +214,9 @@ WidgetView <- R6::R6Class("WidgetView",
         private$widget_$remove_view(private$comm_id_)
       }
       private$widget_ <- NULL
-      
+
       invisible(NULL)
     }
-
   )
 )
 
@@ -219,23 +229,24 @@ Widget <- R6::R6Class(
   "Widget",
 
   active = list(
-
     #' @field views list of known views for this widget
     views = function(value) {
-      if (!missing(value)) stop("<Widget>$views is read-only")
+      if (!missing(value)) {
+        stop("<Widget>$views is read-only")
+      }
       as.list(private$views_)
     },
 
     #' @field htmlwidget underlying html widget created from [htmlwidgets::createWidget()]
     htmlwidget = function(value) {
-      if (!missing(value)) stop("<Widget>$htmlwidget is read-only")
+      if (!missing(value)) {
+        stop("<Widget>$htmlwidget is read-only")
+      }
       private$htmlwidget_
     }
-
   ),
 
   public = list(
-
     #' @field view_class View class, used to create new view for this widget
     view_class = WidgetView,
 
@@ -285,7 +296,6 @@ Widget <- R6::R6Class(
     #' @param after if TRUE the callback is added at the end of the callback list, otherwise on the front
     #'
     on = function(name, callback = NULL, add = TRUE, after = TRUE) {
-
       if (is.null(callback)) {
         private$input_callbacks_[[name]] <- NULL
       } else if (is.function(callback)) {
@@ -293,9 +303,15 @@ Widget <- R6::R6Class(
 
         if (isTRUE(add)) {
           if (isTRUE(after)) {
-            private$input_callbacks_[[name]] <- append(private$input_callbacks_[[name]], list(callback))
+            private$input_callbacks_[[name]] <- append(
+              private$input_callbacks_[[name]],
+              list(callback)
+            )
           } else {
-            private$input_callbacks_[[name]] <- append(callback, private$input_callbacks_[[name]])
+            private$input_callbacks_[[name]] <- append(
+              callback,
+              private$input_callbacks_[[name]]
+            )
           }
         } else {
           private$input_callbacks_[[name]] <- list(callback)
@@ -327,7 +343,6 @@ Widget <- R6::R6Class(
 
         # TODO: do something with the error
         withCallingHandlers(error = function(e) {}, {
-
           args <- list()
           if ("value" %in% formals) {
             args <- append(args, list(value = value))
@@ -480,9 +495,9 @@ mime_bundle.htmlwidget <- function(x, mimetypes = mime_types(x), ...) {
 read_resource <- function(name, version, src, path) {
   file <- file.path(src, path)
   list(
-    name    = name,
+    name = name,
     version = version,
-    path    = path,
+    path = path,
     content = jsonlite::base64_enc(
       readBin(file, "raw", n = file.info(file)$size)
     )
@@ -498,7 +513,11 @@ register_dependencies <- function(dependencies) {
     directory <- dep$src$file
 
     if (is.null(directory)) {
-      stop("Dependency '", dep$name, "' does not have a local resource directory.")
+      stop(
+        "Dependency '",
+        dep$name,
+        "' does not have a local resource directory."
+      )
     }
 
     directory <- normalizePath(
@@ -527,7 +546,12 @@ register_dependencies <- function(dependencies) {
 }
 
 resource_urls <- function(prefix, files) {
-  vapply(files, function(file) {
-    http_url(paste(prefix, file, sep = "/"))
-  }, character(1), USE.NAMES = FALSE)
+  vapply(
+    files,
+    function(file) {
+      http_url(paste(prefix, file, sep = "/"))
+    },
+    character(1),
+    USE.NAMES = FALSE
+  )
 }

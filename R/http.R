@@ -8,7 +8,7 @@
 #' Starts one loopback HTTP server per R process. Repeated calls return
 #' the same base URL. The URL is reachable from the kernel host; remote
 #' JupyterLab clients require an appropriate proxy.
-#' 
+#'
 #' @noRd
 http_start <- function() {
   if (!is.null(.widget_http$server)) {
@@ -18,8 +18,11 @@ http_start <- function() {
   port <- httpuv::randomPort()
   app <- list(
     call = function(req) {
-      list(status = 404L, headers = list("Content-Type" = "text/plain"),
-           body = "Not found")
+      list(
+        status = 404L,
+        headers = list("Content-Type" = "text/plain"),
+        body = "Not found"
+      )
     },
     staticPaths = list()
   )
@@ -38,13 +41,21 @@ http_start <- function() {
 #'
 #' @noRd
 http_add_resource_path <- function(prefix, directory) {
-  if (!is.character(prefix) || length(prefix) != 1L || is.na(prefix) ||
+  if (
+    !is.character(prefix) ||
+      length(prefix) != 1L ||
+      is.na(prefix) ||
       !grepl("^[A-Za-z0-9][A-Za-z0-9._-]*$", prefix) ||
-      prefix %in% c(".", "..")) {
+      prefix %in% c(".", "..")
+  ) {
     stop("`prefix` must be a single safe URL path segment.", call. = FALSE)
   }
-  if (!is.character(directory) || length(directory) != 1L ||
-      is.na(directory) || !dir.exists(directory)) {
+  if (
+    !is.character(directory) ||
+      length(directory) != 1L ||
+      is.na(directory) ||
+      !dir.exists(directory)
+  ) {
     stop("`directory` must be an existing directory.", call. = FALSE)
   }
   directory <- normalizePath(directory, winslash = "/", mustWork = TRUE)
@@ -53,22 +64,26 @@ http_add_resource_path <- function(prefix, directory) {
     .widget_http$paths[[prefix]] <- path
 
     if (!is.null(.widget_http$server)) {
-        .widget_http$server$setStaticPath(.list = .widget_http$paths)
+      .widget_http$server$setStaticPath(.list = .widget_http$paths)
     }
-
   }
-  
+
   invisible(prefix)
 }
 
 #' Build a URL for a registered static resource
 #' @param path Relative path beginning with the registered prefix.
-#' 
+#'
 #' @noRd
 http_url <- function(path) {
-  if (!is.character(path) || length(path) != 1L || is.na(path) ||
-      startsWith(path, "/") || grepl("[?#]", path) ||
-      any(strsplit(path, "/", fixed = TRUE)[[1L]] %in% c("", ".", ".."))) {
+  if (
+    !is.character(path) ||
+      length(path) != 1L ||
+      is.na(path) ||
+      startsWith(path, "/") ||
+      grepl("[?#]", path) ||
+      any(strsplit(path, "/", fixed = TRUE)[[1L]] %in% c("", ".", ".."))
+  ) {
     stop("`path` must be a safe relative resource path.", call. = FALSE)
   }
   parts <- strsplit(path, "/", fixed = TRUE)[[1L]]
@@ -81,7 +96,7 @@ http_url <- function(path) {
 }
 
 #' Stop the package's HTTP server and clear resource registrations
-#' 
+#'
 #' @noRd
 http_stop <- function() {
   if (!is.null(.widget_http$server)) {
