@@ -13,8 +13,10 @@ as they would in Shiny, without a Shiny server.
 
 It works with the JupyterLab extension
 [jupyterlab-r-htmlwidget](https://github.com/r-jupyter/jupyterlab-r-htmlwidget),
-which renders the widgets. Where the extension is not installed, or
-outside a kernel, widgets show as text.
+which renders the widgets. Outside a kernel, widgets show as a
+standalone page, with their dependencies inlined: they render, but send
+nothing back to R. Where the extension is not installed, they show as
+text.
 
 ## Installation
 

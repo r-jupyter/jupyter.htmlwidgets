@@ -425,7 +425,7 @@ Widget <- R6::R6Class(
 )
 
 # A widget is shown in a view, over a comm: without comms, as outside a
-# kernel, only its text is.
+# kernel, it shows as a standalone page.
 can_show_widget <- function(mimetypes) {
   widget_mime_type %in% mimetypes && hera::xeusr_has_capability("comm")
 }
@@ -438,9 +438,29 @@ widget_text_bundle <- function(mimetypes) {
   list(data = data, metadata = list())
 }
 
+# Where a widget can't be shown live, it shows as a standalone page with its
+# dependencies inlined, isolated in the notebook: the page hera makes for
+# htmltools tags. It needs no kernel and no extension, and it stays in the
+# notebook, but it does not send inputs to R. Live outputs don't carry it:
+# for widgets such as plotly it is several megabytes.
+widget_static_bundle <- function(htmlwidget, mimetypes) {
+  bundle <- widget_text_bundle(mimetypes)
+
+  if ("text/html" %in% mimetypes) {
+    page <- mime_bundle(
+      htmltools::as.tags(htmlwidget),
+      mimetypes = "text/html"
+    )
+    bundle$data[["text/html"]] <- page$data[["text/html"]]
+    bundle$metadata[["text/html"]] <- page$metadata[["text/html"]]
+  }
+
+  bundle
+}
+
 #' @export
 mime_types.Widget <- function(x) {
-  c("text/plain", widget_mime_type)
+  c("text/plain", "text/html", widget_mime_type)
 }
 
 #' @export
@@ -450,13 +470,13 @@ mime_types.WidgetView <- function(x) {
 
 #' @export
 mime_types.htmlwidget <- function(x) {
-  c("text/plain", widget_mime_type)
+  c("text/plain", "text/html", widget_mime_type)
 }
 
 #' @export
 mime_bundle.Widget <- function(x, mimetypes = mime_types(x), ...) {
   if (!can_show_widget(mimetypes)) {
-    return(widget_text_bundle(mimetypes))
+    return(widget_static_bundle(x$htmlwidget, mimetypes))
   }
 
   view <- x$new_view()
@@ -486,7 +506,7 @@ mime_bundle.WidgetView <- function(x, mimetypes = mime_types(x), ...) {
 #' @export
 mime_bundle.htmlwidget <- function(x, mimetypes = mime_types(x), ...) {
   if (!can_show_widget(mimetypes)) {
-    return(widget_text_bundle(mimetypes))
+    return(widget_static_bundle(x, mimetypes))
   }
 
   mime_bundle(Widget$new(x), mimetypes = mimetypes, ...)
