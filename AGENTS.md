@@ -11,9 +11,16 @@ kernel and the JupyterLab extension
 which renders them. It moved here from the extension's repository
 (r-jupyter/jupyterlab-r-htmlwidget#31), with its history.
 
-- `R/htmlwidget.R`: the `Widget` and `WidgetView` classes, the comm, and
-  `mime_bundle()` methods.
-- `R/http.R`: a loopback HTTP server for the widgets' dependencies.
+- `R/widget.R`: the registry of live widgets, the `Widget` and
+  `WidgetView` classes, and the comm target that pages open views on.
+- `R/manifest.R`: the `render` message, the manifest of a widget's
+  dependencies, and the files a page may ask for.
+- `R/display.R`: `mime_bundle()` methods: the live output, or text that
+  says what is missing.
+- `R/api.R`: `as_widget()`, `on_input()`, `update_widget()`.
+- `R/http.R`: the loopback HTTP server of the first design, no longer
+  used. Kept for reference until the redesign retires it
+  (r-jupyter/roadmap#14, step 6).
 
 ## Build and check
 
@@ -34,14 +41,22 @@ checks it.
   here, `PROTOCOL_VERSIONS` in the extension), and PROTOCOL.md first.
 - The package uses the kernel only through
   [hera](https://github.com/r-jupyter/hera) (`>= 1.0.0`):
-  `comm_new()`, and `xeusr_has_capability("comm")` before showing a
-  widget. hera represents no class itself: this package represents
+  `comm_register_target()`, `xeusr_has_capability("comm")`, and
+  `frontend_has("r-jupyter.htmlwidget", protocol = 1)` before showing a
+  widget live. hera represents no class itself: this package represents
   htmlwidgets, and says what users need to install.
 - Widgets never render statically. Where there are no comms, as outside
-  a kernel, widgets and htmlwidgets show as text; a live output's text,
-  shown where the extension isn't installed, names the extension.
-- It registers `mime_bundle()` and `mime_types()` methods for `Widget`,
-  `WidgetView` and `htmlwidget` on hera's generics.
+  a kernel, widgets and htmlwidgets show as text; where no frontend
+  announced the extension, the text names the extension.
+- Pages open the comms, with a widget's id: the comm target is
+  registered when a widget is shown, not when the package loads. Widgets
+  live in a registry until they are closed, and their ids don't use R's
+  random numbers, which notebooks seed.
+- The kernel parses comm messages with `jsonlite::fromJSON()`, which
+  simplifies: an array of objects arrives as a data frame.
+- It registers `mime_bundle()` and `mime_types()` methods for `Widget`
+  and `htmlwidget` on hera's generics.
+- Tests play the frontend with `hera::local_mock_kernel()`.
 - It must load outside a kernel.
 - `R (>= 4.5.0)` in DESCRIPTION and the oldest R in
   `.github/workflows/R-CMD-check.yaml` change together.
