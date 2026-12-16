@@ -225,3 +225,17 @@ test_that("onFlushed() callbacks run once, or at every flush", {
   expect_identical(every, 2L)
   expect_true(flush_task_callback %in% getTaskCallbackNames())
 })
+
+test_that("proxies show as a line in notebooks", {
+  skip_if_not_installed("leaflet")
+  skip_if_not_installed("shiny")
+  widget <- as_widget(leaflet::leaflet())
+  withr::defer(widget$close())
+
+  proxy <- leaflet::leafletProxy("map", session = widget_session(widget))
+  expect_identical(hera::mime_types(proxy), "text/plain")
+  expect_identical(
+    hera::mime_bundle(proxy)$data[["text/plain"]],
+    paste0("<leaflet_proxy of ", widget$element_id, ">")
+  )
+})

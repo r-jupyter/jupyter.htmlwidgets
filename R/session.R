@@ -226,3 +226,34 @@ dependency_unshiny <- function(dependency) {
   }
   dependency
 }
+
+# Proxies, as their calls return them: a line, rather than the session they
+# hold, which Shiny never shows as calls are made in observers.
+
+proxy_text <- function(x) {
+  sprintf("<%s of %s>", class(x)[[1]], x$id %||% "a widget")
+}
+
+#' @exportS3Method hera::mime_types
+mime_types.leaflet_proxy <- function(x) "text/plain"
+
+#' @exportS3Method hera::mime_bundle
+mime_bundle.leaflet_proxy <- function(x, mimetypes = mime_types(x), ...) {
+  list(data = list("text/plain" = proxy_text(x)), metadata = list())
+}
+
+#' @exportS3Method hera::mime_types
+mime_types.dataTableProxy <- function(x) "text/plain"
+
+#' @exportS3Method hera::mime_bundle
+mime_bundle.dataTableProxy <- function(x, mimetypes = mime_types(x), ...) {
+  list(data = list("text/plain" = proxy_text(x)), metadata = list())
+}
+
+#' @exportS3Method hera::mime_types
+mime_types.plotly_proxy <- function(x) "text/plain"
+
+#' @exportS3Method hera::mime_bundle
+mime_bundle.plotly_proxy <- function(x, mimetypes = mime_types(x), ...) {
+  list(data = list("text/plain" = proxy_text(x)), metadata = list())
+}
