@@ -5,10 +5,12 @@ S3method(mime_bundle,htmlwidget)
 S3method(mime_types,Widget)
 S3method(mime_types,htmlwidget)
 export(Widget)
+export(WidgetSession)
 export(WidgetView)
 export(as_widget)
 export(on_input)
 export(update_widget)
+export(widget_session)
 importFrom(R6,R6Class)
 importFrom(hera,
   mime_bundle,

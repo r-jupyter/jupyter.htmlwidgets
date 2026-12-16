@@ -18,6 +18,8 @@ which renders them. It moved here from the extension's repository
 - `R/display.R`: `mime_bundle()` methods: the live output, or text that
   says what is missing.
 - `R/api.R`: `as_widget()`, `on_input()`, `update_widget()`.
+- `R/session.R`: `widget_session()`, the Shiny-like session that the
+  proxies of widget packages use, and its flushes.
 - `R/http.R`: the loopback HTTP server of the first design, no longer
   used. Kept for reference until the redesign retires it
   (r-jupyter/roadmap#14, step 6).
@@ -56,6 +58,11 @@ checks it.
   simplifies: an array of objects arrives as a data frame.
 - It registers `mime_bundle()` and `mime_types()` methods for `Widget`
   and `htmlwidget` on hera's generics.
+- Custom messages are sent as Shiny sends them: its `toJSON()` settings,
+  `NULL` as `null`. Proxies rely on it.
+- Sessions flush, as Shiny does after an observer, from a task callback
+  after each top-level expression (xeus-r runs them), and after an
+  input's callbacks, which run between cells.
 - Tests play the frontend with `hera::local_mock_kernel()`.
 - It must load outside a kernel.
 - `R (>= 4.5.0)` in DESCRIPTION and the oldest R in

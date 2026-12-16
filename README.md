@@ -59,6 +59,18 @@ m$inputs$zoom
 update_widget(m, leaflet() |> addTiles() |> setView(2.35, 48.85, 5))
 ```
 
+The proxies of widget packages drive a widget as in Shiny, through
+`widget_session()`:
+
+``` r
+leafletProxy("map", session = widget_session(m)) |>
+  flyTo(lng = 3.88, lat = 43.61, zoom = 12)
+```
+
+They send their calls after each top-level expression of a cell, as Shiny
+sends them after an observer, unless they are made with
+`deferUntilFlush = FALSE`.
+
 ## How it works
 
 The notebook's output holds the widget's id. Each page that shows it
