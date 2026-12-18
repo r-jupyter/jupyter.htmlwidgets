@@ -136,12 +136,36 @@ Widget <- R6::R6Class(
     #'   does in Shiny. Views that open later receive it too.
     #'
     #' @param type The message's type.
-    #' @param message The message, a list sent as JSON.
+    #' @param message The message, a list sent as JSON, or a function of the
+    #'   [WidgetView] that returns it, for a message of each view's own.
     send = function(type, message) {
-      data <- list(method = "custom", type = type, message = message)
-      private$log_ <- c(private$log_, list(data))
+      if (is.function(message)) {
+        compute <- message
+        return(self$broadcast(function(view) {
+          view$send_data(private$custom_data(type, compute(view)))
+        }))
+      }
+      data <- private$custom_data(type, message)
+      self$broadcast(function(view) view$send_data(data))
+    },
+
+    #' @description Call a function, or a method, for each view: the open
+    #'   views, and, with `later = TRUE`, those that open later, after the
+    #'   messages sent before it, until `$update()`. An error for one view
+    #'   is a warning: the other views still get theirs.
+    #'
+    #' @param method A function, called with the [WidgetView] and `...`, or
+    #'   the name of a method of [WidgetView], called with `...`.
+    #' @param ... Arguments for `method`.
+    #' @param later Whether views that open later get it too, as a page
+    #'   that is reloaded. `FALSE` for what concerns the open views only.
+    broadcast = function(method, ..., later = TRUE) {
+      call <- view_call(method, ...)
+      if (isTRUE(later)) {
+        private$log_ <- c(private$log_, list(call))
+      }
       for (view in self$views) {
-        view$send_data(data)
+        call(view)
       }
       invisible(self)
     },
@@ -194,8 +218,8 @@ Widget <- R6::R6Class(
       view <- WidgetView$new(self, comm)
       private$views_[[comm$id]] <- view
       view$render()
-      for (data in private$log_) {
-        view$send_data(data)
+      for (call in private$log_) {
+        call(view)
       }
       invisible(view)
     },
@@ -266,6 +290,10 @@ Widget <- R6::R6Class(
     inputs_ = NULL,
     log_ = list(),
 
+    custom_data = function(type, message) {
+      list(method = "custom", type = type, message = message)
+    },
+
     # The element id is the widget's, rather than one that htmlwidgets draws
     # at random, so that inputs named after it are known.
     set_htmlwidget = function(htmlwidget) {
@@ -284,6 +312,32 @@ Widget <- R6::R6Class(
     }
   )
 )
+
+# A call for each view, from broadcast()'s method: a function of the view,
+# or the name of a method of WidgetView. An error for one view is a warning.
+view_call <- function(method, ...) {
+  args <- list(...)
+  if (is.character(method) && length(method) == 1L) {
+    name <- method
+    if (!is.function(WidgetView$public_methods[[name]])) {
+      cli::cli_abort("{.cls WidgetView} has no method {.fn {name}}.")
+    }
+    method <- function(view, ...) view[[name]](...)
+  } else if (!is.function(method)) {
+    cli::cli_abort(
+      "{.arg method} must be a function or the name of a method."
+    )
+  }
+  function(view) {
+    tryCatch(
+      rlang::exec(method, view, !!!args),
+      error = function(e) {
+        cli::cli_warn("Broadcasting to a view failed.", parent = e)
+      }
+    )
+    invisible(NULL)
+  }
+}
 
 # An input's name, without the element id that widgets put in front of it,
 # and without its type, after ":", as in DT's "<id>_cell_clicked:DT.cellInfo".

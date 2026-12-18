@@ -41,6 +41,7 @@ dependencies it lists, read-only. For the views.}
     \item \href{#method-Widget-on}{\code{Widget$on()}}
     \item \href{#method-Widget-handle_input}{\code{Widget$handle_input()}}
     \item \href{#method-Widget-send}{\code{Widget$send()}}
+    \item \href{#method-Widget-broadcast}{\code{Widget$broadcast()}}
     \item \href{#method-Widget-update}{\code{Widget$update()}}
     \item \href{#method-Widget-close}{\code{Widget$close()}}
     \item \href{#method-Widget-print}{\code{Widget$print()}}
@@ -135,7 +136,34 @@ does in Shiny. Views that open later receive it too.
     \if{html}{\out{<div class="arguments">}}
     \describe{
       \item{\code{type}}{The message's type.}
-      \item{\code{message}}{The message, a list sent as JSON.}
+      \item{\code{message}}{The message, a list sent as JSON, or a function of the
+\link{WidgetView} that returns it, for a message of each view's own.}
+    }
+    \if{html}{\out{</div>}}
+  }
+}
+
+\if{html}{\out{<hr>}}
+\if{html}{\out{<a id="method-Widget-broadcast"></a>}}
+\if{latex}{\out{\hypertarget{method-Widget-broadcast}{}}}
+\subsection{\code{Widget$broadcast()}}{
+  Call a function, or a method, for each view: the open
+views, and, with \code{later = TRUE}, those that open later, after the
+messages sent before it, until \verb{$update()}. An error for one view
+is a warning: the other views still get theirs.
+  \subsection{Usage}{
+    \if{html}{\out{<div class="r">}}
+    \preformatted{Widget$broadcast(method, ..., later = TRUE)}
+    \if{html}{\out{</div>}}
+  }
+  \subsection{Arguments}{
+    \if{html}{\out{<div class="arguments">}}
+    \describe{
+      \item{\code{method}}{A function, called with the \link{WidgetView} and \code{...}, or
+the name of a method of \link{WidgetView}, called with \code{...}.}
+      \item{\code{...}}{Arguments for \code{method}.}
+      \item{\code{later}}{Whether views that open later get it too, as a page
+that is reloaded. \code{FALSE} for what concerns the open views only.}
     }
     \if{html}{\out{</div>}}
   }

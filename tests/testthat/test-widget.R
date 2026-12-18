@@ -217,6 +217,92 @@ test_that("custom messages go to all views, and new views replay them", {
   expect_length(widget$views, 2L)
 })
 
+test_that("a message can be computed for each view, new ones too", {
+  kernel <- local_live_kernel()
+  widget <- as_widget(fake_htmlwidget())
+  withr::defer(widget$close())
+  hera::display(widget)
+
+  first <- open_view(kernel, widget$id)
+  widget$send("fake-calls", function(view) list(comm = view$comm$id))
+  expect_identical(sent_data(kernel, first)[[2]]$message, list(comm = first$id))
+
+  second <- open_view(kernel, widget$id)
+  expect_identical(
+    sent_data(kernel, second)[[2]]$message,
+    list(comm = second$id)
+  )
+})
+
+test_that("broadcast() calls a function or a method for each view", {
+  kernel <- local_live_kernel()
+  widget <- as_widget(fake_htmlwidget())
+  withr::defer(widget$close())
+  hera::display(widget)
+  first <- open_view(kernel, widget$id)
+
+  seen <- character()
+  widget$broadcast(
+    function(view, suffix) {
+      seen <<- c(seen, paste0(view$comm$id, suffix))
+    },
+    suffix = "!"
+  )
+  expect_identical(seen, paste0(first$id, "!"))
+
+  widget$broadcast("send", "fake-calls", list(zoom = 3))
+  expect_identical(sent_data(kernel, first)[[2]]$message, list(zoom = 3L))
+
+  # Views that open later get both, in order, after render.
+  second <- open_view(kernel, widget$id)
+  expect_identical(seen, c(paste0(first$id, "!"), paste0(second$id, "!")))
+  expect_identical(
+    vapply(sent_data(kernel, second), function(d) d$method, ""),
+    c("render", "custom")
+  )
+})
+
+test_that("broadcast(later = FALSE) concerns the open views only", {
+  kernel <- local_live_kernel()
+  widget <- as_widget(fake_htmlwidget())
+  withr::defer(widget$close())
+  hera::display(widget)
+  first <- open_view(kernel, widget$id)
+
+  widget$broadcast("send", "fake-calls", list(once = TRUE), later = FALSE)
+  expect_length(sent_data(kernel, first), 2L)
+
+  second <- open_view(kernel, widget$id)
+  expect_identical(
+    vapply(sent_data(kernel, second), function(d) d$method, ""),
+    "render"
+  )
+})
+
+test_that("broadcast() warns for a view that fails, and goes on", {
+  kernel <- local_live_kernel()
+  widget <- as_widget(fake_htmlwidget())
+  withr::defer(widget$close())
+  hera::display(widget)
+  first <- open_view(kernel, widget$id)
+  second <- open_view(kernel, widget$id)
+
+  seen <- character()
+  expect_warning(
+    widget$broadcast(function(view) {
+      if (view$comm$id == first$id) {
+        stop("no")
+      }
+      seen <<- c(seen, view$comm$id)
+    }),
+    "Broadcasting to a view failed"
+  )
+  expect_identical(seen, second$id)
+
+  expect_error(widget$broadcast("nope"), "has no method")
+  expect_error(widget$broadcast(1), "must be a function")
+})
+
 test_that("update_widget() renders all views again, and forgets the log", {
   kernel <- local_live_kernel()
   widget <- as_widget(fake_htmlwidget(list(value = 1)))
