@@ -56,15 +56,61 @@ widget_id_new <- function() {
 #' Printing an htmlwidget makes a `Widget`; [as_widget()] keeps a handle on
 #' it.
 #'
+#' @section Extending:
+#' Both classes are meant to be extended. A subclass of `WidgetView` adds
+#' methods to drive one view; a subclass of `Widget` names it as its
+#' `view_class`, and calls those methods on every view with `$broadcast()`:
+#'
+#' ```r
+#' MapView <- R6::R6Class("MapView",
+#'   inherit = WidgetView,
+#'   public = list(
+#'     fly_to = function(lat, lng, zoom) {
+#'       self$send("leaflet-calls", list(
+#'         id = self$widget$htmlwidget$elementId,
+#'         calls = list(list(method = "flyTo", args = list(c(lat, lng), zoom)))
+#'       ))
+#'     }
+#'   )
+#' )
+#'
+#' MapWidget <- R6::R6Class("MapWidget",
+#'   inherit = Widget,
+#'   public = list(
+#'     view_class = MapView,
+#'     fly_to = function(lat, lng, zoom) self$broadcast("fly_to", lat, lng, zoom)
+#'   )
+#' )
+#'
+#' m <- MapWidget$new(leaflet::addTiles(leaflet::leaflet()))
+#' m
+#' m$fly_to(43.61, 3.88, 12)
+#' ```
+#'
+#' Only the views open at the time get the calls: views that open later,
+#' as a page that is reloaded, don't.
+#'
 #' @export
 Widget <- R6::R6Class(
   "Widget",
 
   public = list(
+    #' @field view_class The class of the widget's views: [WidgetView], or
+    #'   a class that inherits from it.
+    view_class = NULL,
+
     #' @description Make a live widget from an htmlwidget.
     #'
     #' @param htmlwidget An htmlwidget, from [htmlwidgets::createWidget()].
     initialize = function(htmlwidget) {
+      if (is.null(self$view_class)) {
+        self$view_class <- WidgetView
+      }
+      if (!r6_inherits(self$view_class, "WidgetView")) {
+        cli::cli_abort(
+          "{.field view_class} must be {.cls WidgetView} or inherit from it."
+        )
+      }
       private$id_ <- widget_id_new()
       private$views_ <- new.env(parent = emptyenv())
       private$callbacks_ <- new.env(parent = emptyenv())
@@ -136,12 +182,36 @@ Widget <- R6::R6Class(
     #'   does in Shiny. Views that open later receive it too.
     #'
     #' @param type The message's type.
-    #' @param message The message, a list sent as JSON.
+    #' @param message The message, a list sent as JSON, or a function of the
+    #'   [WidgetView] that returns it, for a message of each view's own. A
+    #'   function reaches the open views only.
     send = function(type, message) {
-      data <- list(method = "custom", type = type, message = message)
+      if (is.function(message)) {
+        compute <- message
+        return(self$broadcast(function(view) {
+          view$send_data(private$custom_data(type, compute(view)))
+        }))
+      }
+      data <- private$custom_data(type, message)
       private$log_ <- c(private$log_, list(data))
       for (view in self$views) {
         view$send_data(data)
+      }
+      invisible(self)
+    },
+
+    #' @description Call a function, or a method, for each open view. Views
+    #'   that open later don't get it. An error for one view is a warning:
+    #'   the other views still get theirs.
+    #'
+    #' @param method A function, called with the [WidgetView] and `...`, or
+    #'   the name of a method of the widget's `view_class`, called with
+    #'   `...`.
+    #' @param ... Arguments for `method`.
+    broadcast = function(method, ...) {
+      call <- view_call(method, ..., view_class = self$view_class)
+      for (view in self$views) {
+        call(view)
       }
       invisible(self)
     },
@@ -191,7 +261,7 @@ Widget <- R6::R6Class(
     #'   the comm target.
     #' @param comm The comm.
     add_view = function(comm) {
-      view <- WidgetView$new(self, comm)
+      view <- self$view_class$new(self, comm)
       private$views_[[comm$id]] <- view
       view$render()
       for (data in private$log_) {
@@ -266,6 +336,10 @@ Widget <- R6::R6Class(
     inputs_ = NULL,
     log_ = list(),
 
+    custom_data = function(type, message) {
+      list(method = "custom", type = type, message = message)
+    },
+
     # The element id is the widget's, rather than one that htmlwidgets draws
     # at random, so that inputs named after it are known.
     set_htmlwidget = function(htmlwidget) {
@@ -284,6 +358,56 @@ Widget <- R6::R6Class(
     }
   )
 )
+
+# A call for each view, from broadcast()'s method: a function of the view,
+# or the name of a method of WidgetView. An error for one view is a warning.
+view_call <- function(method, ..., view_class = WidgetView) {
+  args <- list(...)
+  if (is.character(method) && length(method) == 1L) {
+    name <- method
+    if (!r6_has_method(view_class, name)) {
+      cli::cli_abort(
+        "{.cls {view_class$classname}} has no method {.fn {name}}."
+      )
+    }
+    method <- function(view, ...) view[[name]](...)
+  } else if (!is.function(method)) {
+    cli::cli_abort(
+      "{.arg method} must be a function or the name of a method."
+    )
+  }
+  function(view) {
+    tryCatch(
+      rlang::exec(method, view, !!!args),
+      error = function(e) {
+        cli::cli_warn("Broadcasting to a view failed.", parent = e)
+      }
+    )
+    invisible(NULL)
+  }
+}
+
+# Whether an R6 class, or one it inherits from, is `classname`.
+r6_inherits <- function(generator, classname) {
+  while (inherits(generator, "R6ClassGenerator")) {
+    if (identical(generator$classname, classname)) {
+      return(TRUE)
+    }
+    generator <- generator$get_inherit()
+  }
+  FALSE
+}
+
+# Whether an R6 class, or one it inherits from, has a public method `name`.
+r6_has_method <- function(generator, name) {
+  while (inherits(generator, "R6ClassGenerator")) {
+    if (is.function(generator$public_methods[[name]])) {
+      return(TRUE)
+    }
+    generator <- generator$get_inherit()
+  }
+  FALSE
+}
 
 # An input's name, without the element id that widgets put in front of it,
 # and without its type, after ":", as in DT's "<id>_cell_clicked:DT.cellInfo".

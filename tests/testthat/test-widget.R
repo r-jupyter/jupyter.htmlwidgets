@@ -217,6 +217,81 @@ test_that("custom messages go to all views, and new views replay them", {
   expect_length(widget$views, 2L)
 })
 
+test_that("a message can be computed for each open view", {
+  kernel <- local_live_kernel()
+  widget <- as_widget(fake_htmlwidget())
+  withr::defer(widget$close())
+  hera::display(widget)
+
+  first <- open_view(kernel, widget$id)
+  second <- open_view(kernel, widget$id)
+  widget$send("fake-calls", function(view) list(comm = view$comm$id))
+  expect_identical(sent_data(kernel, first)[[2]]$message, list(comm = first$id))
+  expect_identical(
+    sent_data(kernel, second)[[2]]$message,
+    list(comm = second$id)
+  )
+
+  # Views that open later don't get it.
+  third <- open_view(kernel, widget$id)
+  expect_identical(
+    vapply(sent_data(kernel, third), function(d) d$method, ""),
+    "render"
+  )
+})
+
+test_that("broadcast() calls a function or a method for each view", {
+  kernel <- local_live_kernel()
+  widget <- as_widget(fake_htmlwidget())
+  withr::defer(widget$close())
+  hera::display(widget)
+  first <- open_view(kernel, widget$id)
+
+  seen <- character()
+  widget$broadcast(
+    function(view, suffix) {
+      seen <<- c(seen, paste0(view$comm$id, suffix))
+    },
+    suffix = "!"
+  )
+  expect_identical(seen, paste0(first$id, "!"))
+
+  widget$broadcast("send", "fake-calls", list(zoom = 3))
+  expect_identical(sent_data(kernel, first)[[2]]$message, list(zoom = 3L))
+
+  # Views that open later get neither.
+  second <- open_view(kernel, widget$id)
+  expect_identical(seen, paste0(first$id, "!"))
+  expect_identical(
+    vapply(sent_data(kernel, second), function(d) d$method, ""),
+    "render"
+  )
+})
+
+test_that("broadcast() warns for a view that fails, and goes on", {
+  kernel <- local_live_kernel()
+  widget <- as_widget(fake_htmlwidget())
+  withr::defer(widget$close())
+  hera::display(widget)
+  first <- open_view(kernel, widget$id)
+  second <- open_view(kernel, widget$id)
+
+  seen <- character()
+  expect_warning(
+    widget$broadcast(function(view) {
+      if (view$comm$id == first$id) {
+        stop("no")
+      }
+      seen <<- c(seen, view$comm$id)
+    }),
+    "Broadcasting to a view failed"
+  )
+  expect_identical(seen, second$id)
+
+  expect_error(widget$broadcast("nope"), "has no method")
+  expect_error(widget$broadcast(1), "must be a function")
+})
+
 test_that("update_widget() renders all views again, and forgets the log", {
   kernel <- local_live_kernel()
   widget <- as_widget(fake_htmlwidget(list(value = 1)))
@@ -289,4 +364,49 @@ test_that("as_widget() and friends check their arguments", {
     on_input(1, "x", identity)
     update_widget(widget, 1)
   })
+})
+
+test_that("subclasses make views of their view_class, and broadcast to them", {
+  FakeView <- R6::R6Class(
+    "FakeView",
+    inherit = WidgetView,
+    public = list(
+      zoom_to = function(zoom) self$send("fake-calls", list(zoom = zoom))
+    )
+  )
+  FakeWidget <- R6::R6Class(
+    "FakeWidget",
+    inherit = Widget,
+    public = list(
+      view_class = FakeView,
+      zoom_to = function(zoom) self$broadcast("zoom_to", zoom)
+    )
+  )
+
+  kernel <- local_live_kernel()
+  widget <- FakeWidget$new(fake_htmlwidget())
+  withr::defer(widget$close())
+  hera::display(widget)
+  first <- open_view(kernel, widget$id)
+  second <- open_view(kernel, widget$id)
+  expect_s3_class(widget$views[[1]], "FakeView")
+
+  widget$zoom_to(7)
+  expect_identical(sent_data(kernel, first)[[2]]$message, list(zoom = 7L))
+  expect_identical(sent_data(kernel, second)[[2]]$message, list(zoom = 7L))
+
+  expect_error(widget$broadcast("fly_to"), "<FakeView> has no method")
+})
+
+test_that("view_class must be a WidgetView", {
+  NotAView <- R6::R6Class("NotAView")
+  BadWidget <- R6::R6Class(
+    "BadWidget",
+    inherit = Widget,
+    public = list(view_class = NotAView)
+  )
+  expect_error(BadWidget$new(fake_htmlwidget()), "must be <WidgetView>")
+  plain <- Widget$new(fake_htmlwidget())
+  withr::defer(plain$close())
+  expect_identical(plain$view_class, WidgetView)
 })
