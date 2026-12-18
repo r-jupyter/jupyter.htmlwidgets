@@ -7,7 +7,13 @@
 \alias{notebook_bridge}
 \title{Shiny apps in notebooks, in their own process}
 \usage{
-run_app(app, port = NULL, height = 400, timeout = 30)
+run_app(
+  app,
+  port = NULL,
+  height = 400,
+  timeout = 30,
+  transport = c("page", "socket")
+)
 
 notebook_value(
   name,
@@ -29,6 +35,8 @@ free one.}
 \item{height}{The height of the app in the notebook, in pixels.}
 
 \item{timeout}{How long to wait for the app to start, in seconds.}
+
+\item{transport}{How values cross: \code{"page"} or \code{"socket"}.}
 
 \item{name, default}{The name of a value, and its value until a cell sets
 it.}
@@ -59,9 +67,16 @@ UI includes \code{notebook_bridge()}. Outside a notebook, the app runs as
 usual: \code{notebook_value()} gives its default, and the exposed values go
 nowhere.
 
-Values cross through the page that shows the app, as JSON: a data frame
-arrives as Shiny sends it, by columns. The app sees the values set since
-it was shown, also after the page is reloaded.
+Values cross in one of two ways, the \code{transport}:
+\itemize{
+\item \code{"page"}: through the page that shows the app, as JSON. A data frame
+arrives as Shiny sends it, by columns. Nothing crosses while no page
+shows the app. Each of the app's sessions has its own values.
+\item \code{"socket"}: over a socket between the kernel and the app's process, as
+R values. Values cross with no page open, and the app's sessions share
+them. The kernel receives the app's values while it is idle where it
+runs R's event handlers then, and otherwise after each cell.
+}
 }
 \examples{
 \dontrun{
