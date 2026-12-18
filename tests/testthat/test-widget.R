@@ -376,3 +376,49 @@ test_that("as_widget() and friends check their arguments", {
     update_widget(widget, 1)
   })
 })
+
+test_that("subclasses make views of their view_class, and broadcast to them", {
+  FakeView <- R6::R6Class(
+    "FakeView",
+    inherit = WidgetView,
+    public = list(
+      zoom_to = function(zoom) self$send("fake-calls", list(zoom = zoom))
+    )
+  )
+  FakeWidget <- R6::R6Class(
+    "FakeWidget",
+    inherit = Widget,
+    public = list(
+      view_class = FakeView,
+      zoom_to = function(zoom) self$broadcast("zoom_to", zoom)
+    )
+  )
+
+  kernel <- local_live_kernel()
+  widget <- FakeWidget$new(fake_htmlwidget())
+  withr::defer(widget$close())
+  hera::display(widget)
+  first <- open_view(kernel, widget$id)
+  expect_s3_class(widget$views[[1]], "FakeView")
+
+  widget$zoom_to(7)
+  expect_identical(sent_data(kernel, first)[[2]]$message, list(zoom = 7L))
+
+  second <- open_view(kernel, widget$id)
+  expect_identical(sent_data(kernel, second)[[2]]$message, list(zoom = 7L))
+
+  expect_error(widget$broadcast("fly_to"), "<FakeView> has no method")
+})
+
+test_that("view_class must be a WidgetView", {
+  NotAView <- R6::R6Class("NotAView")
+  BadWidget <- R6::R6Class(
+    "BadWidget",
+    inherit = Widget,
+    public = list(view_class = NotAView)
+  )
+  expect_error(BadWidget$new(fake_htmlwidget()), "must be <WidgetView>")
+  plain <- Widget$new(fake_htmlwidget())
+  withr::defer(plain$close())
+  expect_identical(plain$view_class, WidgetView)
+})

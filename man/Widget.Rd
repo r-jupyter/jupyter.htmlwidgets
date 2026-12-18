@@ -17,6 +17,48 @@ payload, so that it shows what they changed.
 Printing an htmlwidget makes a \code{Widget}; \code{\link[=as_widget]{as_widget()}} keeps a handle on
 it.
 }
+\section{Extending}{
+
+Both classes are meant to be extended. A subclass of \code{WidgetView} adds
+methods to drive one view; a subclass of \code{Widget} names it as its
+\code{view_class}, and calls those methods on every view with \verb{$broadcast()}:
+
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{MapView <- R6::R6Class("MapView",
+  inherit = WidgetView,
+  public = list(
+    fly_to = function(lat, lng, zoom) \{
+      self$send("leaflet-calls", list(
+        id = self$widget$htmlwidget$elementId,
+        calls = list(list(method = "flyTo", args = list(c(lat, lng), zoom)))
+      ))
+    \}
+  )
+)
+
+MapWidget <- R6::R6Class("MapWidget",
+  inherit = Widget,
+  public = list(
+    view_class = MapView,
+    fly_to = function(lat, lng, zoom) self$broadcast("fly_to", lat, lng, zoom)
+  )
+)
+
+m <- MapWidget$new(leaflet::addTiles(leaflet::leaflet()))
+m
+m$fly_to(43.61, 3.88, 12)
+}\if{html}{\out{</div>}}
+
+Views that open later, as a page that is reloaded, get the calls too.
+}
+
+\section{Public fields}{
+  \if{html}{\out{<div class="r6-fields">}}
+  \describe{
+    \item{\code{view_class}}{The class of the widget's views: \link{WidgetView}, or
+a class that inherits from it.}
+  }
+  \if{html}{\out{</div>}}
+}
 \section{Active bindings}{
   \if{html}{\out{<div class="r6-active-bindings">}}
   \describe{

@@ -56,15 +56,60 @@ widget_id_new <- function() {
 #' Printing an htmlwidget makes a `Widget`; [as_widget()] keeps a handle on
 #' it.
 #'
+#' @section Extending:
+#' Both classes are meant to be extended. A subclass of `WidgetView` adds
+#' methods to drive one view; a subclass of `Widget` names it as its
+#' `view_class`, and calls those methods on every view with `$broadcast()`:
+#'
+#' ```r
+#' MapView <- R6::R6Class("MapView",
+#'   inherit = WidgetView,
+#'   public = list(
+#'     fly_to = function(lat, lng, zoom) {
+#'       self$send("leaflet-calls", list(
+#'         id = self$widget$htmlwidget$elementId,
+#'         calls = list(list(method = "flyTo", args = list(c(lat, lng), zoom)))
+#'       ))
+#'     }
+#'   )
+#' )
+#'
+#' MapWidget <- R6::R6Class("MapWidget",
+#'   inherit = Widget,
+#'   public = list(
+#'     view_class = MapView,
+#'     fly_to = function(lat, lng, zoom) self$broadcast("fly_to", lat, lng, zoom)
+#'   )
+#' )
+#'
+#' m <- MapWidget$new(leaflet::addTiles(leaflet::leaflet()))
+#' m
+#' m$fly_to(43.61, 3.88, 12)
+#' ```
+#'
+#' Views that open later, as a page that is reloaded, get the calls too.
+#'
 #' @export
 Widget <- R6::R6Class(
   "Widget",
 
   public = list(
+    #' @field view_class The class of the widget's views: [WidgetView], or
+    #'   a class that inherits from it.
+    view_class = NULL,
+
     #' @description Make a live widget from an htmlwidget.
     #'
     #' @param htmlwidget An htmlwidget, from [htmlwidgets::createWidget()].
     initialize = function(htmlwidget) {
+      if (is.null(self$view_class)) {
+        self$view_class <- WidgetView
+      }
+      if (!r6_inherits(self$view_class, "WidgetView")) {
+        cli::cli_abort(
+          "{.field view_class} must be {.cls WidgetView} or inherit from it."
+        )
+      }
       private$id_ <- widget_id_new()
       private$views_ <- new.env(parent = emptyenv())
       private$callbacks_ <- new.env(parent = emptyenv())
@@ -160,7 +205,7 @@ Widget <- R6::R6Class(
     #' @param later Whether views that open later get it too, as a page
     #'   that is reloaded. `FALSE` for what concerns the open views only.
     broadcast = function(method, ..., later = TRUE) {
-      call <- view_call(method, ...)
+      call <- view_call(method, ..., view_class = self$view_class)
       if (isTRUE(later)) {
         private$log_ <- c(private$log_, list(call))
       }
@@ -215,7 +260,7 @@ Widget <- R6::R6Class(
     #'   the comm target.
     #' @param comm The comm.
     add_view = function(comm) {
-      view <- WidgetView$new(self, comm)
+      view <- self$view_class$new(self, comm)
       private$views_[[comm$id]] <- view
       view$render()
       for (call in private$log_) {
@@ -315,12 +360,14 @@ Widget <- R6::R6Class(
 
 # A call for each view, from broadcast()'s method: a function of the view,
 # or the name of a method of WidgetView. An error for one view is a warning.
-view_call <- function(method, ...) {
+view_call <- function(method, ..., view_class = WidgetView) {
   args <- list(...)
   if (is.character(method) && length(method) == 1L) {
     name <- method
-    if (!is.function(WidgetView$public_methods[[name]])) {
-      cli::cli_abort("{.cls WidgetView} has no method {.fn {name}}.")
+    if (!r6_has_method(view_class, name)) {
+      cli::cli_abort(
+        "{.cls {view_class$classname}} has no method {.fn {name}}."
+      )
     }
     method <- function(view, ...) view[[name]](...)
   } else if (!is.function(method)) {
@@ -337,6 +384,28 @@ view_call <- function(method, ...) {
     )
     invisible(NULL)
   }
+}
+
+# Whether an R6 class, or one it inherits from, is `classname`.
+r6_inherits <- function(generator, classname) {
+  while (inherits(generator, "R6ClassGenerator")) {
+    if (identical(generator$classname, classname)) {
+      return(TRUE)
+    }
+    generator <- generator$get_inherit()
+  }
+  FALSE
+}
+
+# Whether an R6 class, or one it inherits from, has a public method `name`.
+r6_has_method <- function(generator, name) {
+  while (inherits(generator, "R6ClassGenerator")) {
+    if (is.function(generator$public_methods[[name]])) {
+      return(TRUE)
+    }
+    generator <- generator$get_inherit()
+  }
+  FALSE
 }
 
 # An input's name, without the element id that widgets put in front of it,
