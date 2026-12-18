@@ -20,15 +20,16 @@ Depends:
     R (>= 4.5.0)
 Imports:
     cli,
-    glue,
+    digest,
     hera (>= 1.0.0),
     htmltools,
     httpuv,
-    jsonlite,
     R6,
     rlang
 Suggests:
     htmlwidgets,
+    jsonlite,
+    leaflet,
     testthat (>= 3.0.0),
     withr
 Config/testthat/edition: 3

@@ -47,16 +47,24 @@ leaflet() |>
   setView(lng = 3.8767, lat = 43.6108, zoom = 12)
 ```
 
-`Widget` and `WidgetView` are R6 classes to build on, for widgets that
-react to inputs or send custom messages. The
-[examples](https://github.com/r-jupyter/jupyterlab-r-htmlwidget/tree/main/examples)
-show a map that searches as it moves, and a table that filters a map.
+`as_widget()` keeps a handle on a widget, to listen to the inputs it
+sets, as it would in Shiny, and to give it a new htmlwidget:
+
+``` r
+m <- as_widget(leaflet() |> addTiles())
+m
+
+on_input(m, "bounds", function(value) str(value))
+m$inputs$zoom
+update_widget(m, leaflet() |> addTiles() |> setView(2.35, 48.85, 5))
+```
 
 ## How it works
 
-Each view of a widget has a comm to the extension. The extension asks
-for the htmlwidgets runtime, the widget's dependencies and its markup,
-and sends inputs back. The messages are versioned, so that the package
-and the extension are released separately:
+The notebook's output holds the widget's id. Each page that shows it
+opens a comm to R, which sends the widget's HTML and the manifest of its
+dependencies, and receives its inputs. So a page that is reloaded shows
+the widget live again while the kernel runs. The messages are versioned,
+so that the package and the extension are released separately:
 [PROTOCOL.md](https://github.com/r-jupyter/jupyterlab-r-htmlwidget/blob/main/PROTOCOL.md)
 in the extension's repository is the contract between them.

@@ -1,0 +1,292 @@
+sent_data <- function(kernel, comm) {
+  lapply(kernel$sent(comm), function(m) m$data)
+}
+
+test_that("a page opens a view, and R sends it render", {
+  kernel <- local_live_kernel()
+  widget <- as_widget(fake_htmlwidget())
+  withr::defer(widget$close())
+  hera::display(widget)
+
+  comm <- open_view(kernel, widget$id)
+  expect_length(widget$views, 1L)
+
+  sent <- kernel$sent(comm)
+  expect_length(sent, 1L)
+  render <- sent[[1]]$data
+  expect_identical(render$method, "render")
+
+  # The element has the widget's id, so that R knows its inputs' names.
+  element_id <- paste0("htmlwidget-", gsub("-", "", widget$id))
+  expect_match(render$html, sprintf('id="%s"', element_id), fixed = TRUE)
+
+  names <- vapply(render$dependencies, function(d) d$name, "")
+  expect_identical(names, c("fake", "fake-binding"))
+
+  fake <- render$dependencies[[1]]
+  expect_identical(fake$version, "1.0.0")
+  expect_identical(fake$directory, file.path(fake_directory, "lib"))
+  expect_true(fake$all_files)
+  expect_identical(
+    fake$scripts,
+    list(list(
+      path = "fake.js",
+      hash = sha256(file.path(fake_directory, "lib", "fake.js")),
+      size = as.integer(file.size(file.path(fake_directory, "lib", "fake.js")))
+    ))
+  )
+  expect_identical(fake$stylesheets[[1]]$path, "fake.css")
+  expect_identical(fake$attachments, list())
+  expect_false(render$dependencies[[2]]$all_files)
+})
+
+test_that("a page asking for an unknown widget is told so", {
+  kernel <- local_live_kernel()
+  # As in a kernel that has shown widgets.
+  comm_target_register()
+  comm <- open_view(kernel, "5f0c9b2e-3d1a-4c7e-9a51-0e6f2b7d8c43")
+
+  sent <- kernel$sent(comm)
+  expect_identical(sent[[1]]$type, "close")
+  expect_identical(sent[[1]]$data, list(reason = "unknown-widget"))
+})
+
+test_that("a page that speaks another version is told which R speaks", {
+  kernel <- local_live_kernel()
+  widget <- as_widget(fake_htmlwidget())
+  withr::defer(widget$close())
+  hera::display(widget)
+
+  comm <- kernel$frontend_open(
+    "r-jupyter.htmlwidget",
+    data = list(version = 2L, widget_id = widget$id)
+  )
+  sent <- kernel$sent(comm)
+  expect_identical(sent[[1]]$type, "close")
+  expect_identical(
+    sent[[1]]$data,
+    list(reason = "unsupported-version", versions = list(1L))
+  )
+  expect_length(widget$views, 0L)
+})
+
+test_that("files are sent as buffers, only those of the dependencies", {
+  kernel <- local_live_kernel()
+  widget <- as_widget(fake_htmlwidget())
+  withr::defer(widget$close())
+  hera::display(widget)
+  comm <- open_view(kernel, widget$id)
+
+  request <- function(dependency, path) {
+    list(dependency = dependency, version = "1.0.0", path = path)
+  }
+  kernel$frontend_send(
+    comm,
+    list(
+      method = "files",
+      request = 3L,
+      files = list(
+        request("fake", "fake.js"),
+        # Not declared, but "fake" has all_files.
+        request("fake", "images/marker.png"),
+        # Not declared, and "fake-binding" doesn't have all_files.
+        request("fake-binding", "other-binding.js"),
+        request("fake-binding", "fake-binding.js"),
+        request("fake", "../secret.txt"),
+        request("fake", "missing.js"),
+        request("unknown", "fake.js")
+      )
+    )
+  )
+
+  answer <- kernel$sent(comm)[[2]]
+  expect_identical(answer$data$method, "files")
+  expect_identical(answer$data$request, 3L)
+
+  files <- answer$data$files
+  errors <- vapply(files, function(f) f$error %||% "", "")
+  expect_identical(
+    errors,
+    c("", "", "not-found", "", "not-found", "not-found", "not-found")
+  )
+
+  expect_length(answer$buffers, 3L)
+  lib <- file.path(fake_directory, "lib")
+  expect_identical(files[[1]]$buffer, 0L)
+  expect_identical(
+    answer$buffers[[1]],
+    readBin(file.path(lib, "fake.js"), "raw", 100)
+  )
+  expect_identical(files[[1]]$hash, sha256(file.path(lib, "fake.js")))
+  expect_identical(files[[2]]$buffer, 1L)
+  expect_identical(answer$buffers[[2]], as.raw(1:8))
+  expect_identical(files[[4]]$buffer, 2L)
+})
+
+test_that("inputs reach callbacks, without the element id or the type", {
+  kernel <- local_live_kernel()
+  widget <- as_widget(fake_htmlwidget())
+  withr::defer(widget$close())
+  hera::display(widget)
+  comm <- open_view(kernel, widget$id)
+  element_id <- paste0("htmlwidget-", gsub("-", "", widget$id))
+
+  received <- list()
+  on_input(widget, "bounds", function(value, view) {
+    received[[length(received) + 1L]] <<- list(value = value, view = view)
+  })
+  clicks <- 0L
+  on_input(widget, "cell_clicked", function(value) clicks <<- clicks + 1L)
+  events <- 0L
+  on_input(widget, "plotly_click-A", function() events <<- events + 1L)
+
+  input <- function(name, value, priority = NULL) {
+    kernel$frontend_send(
+      comm,
+      list(method = "input", name = name, value = value, priority = priority)
+    )
+  }
+
+  input(paste0(element_id, "_bounds"), list(north = 1))
+  expect_length(received, 1L)
+  expect_identical(received[[1]]$value, list(north = 1L))
+  expect_identical(received[[1]]$view, widget$views[[1]])
+  expect_identical(widget$inputs$bounds, list(north = 1L))
+
+  # The same value again is skipped, as in Shiny.
+  input(paste0(element_id, "_bounds"), list(north = 1))
+  expect_length(received, 1L)
+  input(paste0(element_id, "_bounds"), list(north = 2))
+  expect_length(received, 2L)
+
+  # With its type, as DT's.
+  input(paste0(element_id, "_cell_clicked:DT.cellInfo"), list(row = 1))
+  expect_identical(clicks, 1L)
+
+  # Without the element id, as plotly's, and an event every time.
+  input("plotly_click-A", "x", priority = "event")
+  input("plotly_click-A", "x", priority = "event")
+  expect_identical(events, 2L)
+})
+
+test_that("an error in a callback is a warning, and others still run", {
+  kernel <- local_live_kernel()
+  widget <- as_widget(fake_htmlwidget())
+  withr::defer(widget$close())
+  hera::display(widget)
+  comm <- open_view(kernel, widget$id)
+
+  ran <- FALSE
+  on_input(widget, "zoom", function(value) stop("boom"))
+  on_input(widget, "zoom", function(value) ran <<- TRUE)
+
+  expect_warning(
+    kernel$frontend_send(
+      comm,
+      list(method = "input", name = "zoom", value = 3)
+    ),
+    "zoom"
+  )
+  expect_true(ran)
+})
+
+test_that("custom messages go to all views, and new views replay them", {
+  kernel <- local_live_kernel()
+  widget <- as_widget(fake_htmlwidget())
+  withr::defer(widget$close())
+  hera::display(widget)
+
+  first <- open_view(kernel, widget$id)
+  widget$send("fake-calls", list(method = "setView", zoom = 5))
+  expect_identical(
+    sent_data(kernel, first)[[2]],
+    list(
+      method = "custom",
+      type = "fake-calls",
+      message = list(method = "setView", zoom = 5L)
+    )
+  )
+
+  # As a page reloaded: render, then what changed the widget since.
+  second <- open_view(kernel, widget$id)
+  sent <- sent_data(kernel, second)
+  expect_identical(
+    vapply(sent, function(d) d$method, ""),
+    c("render", "custom")
+  )
+  expect_length(widget$views, 2L)
+})
+
+test_that("update_widget() renders all views again, and forgets the log", {
+  kernel <- local_live_kernel()
+  widget <- as_widget(fake_htmlwidget(list(value = 1)))
+  withr::defer(widget$close())
+  hera::display(widget)
+  comm <- open_view(kernel, widget$id)
+  widget$send("fake-calls", list(zoom = 5))
+
+  update_widget(widget, fake_htmlwidget(list(value = 2)))
+
+  sent <- sent_data(kernel, comm)
+  expect_identical(
+    vapply(sent, function(d) d$method, ""),
+    c("render", "custom", "render")
+  )
+  expect_match(sent[[3]]$html, '{"value":2}', fixed = TRUE)
+  # The element id stays the widget's.
+  expect_identical(sent[[3]]$html == sent[[1]]$html, FALSE)
+  expect_match(sent[[3]]$html, gsub("-", "", widget$id), fixed = TRUE)
+
+  later <- open_view(kernel, widget$id)
+  expect_identical(
+    vapply(sent_data(kernel, later), function(d) d$method, ""),
+    "render"
+  )
+})
+
+test_that("closing a page's comm forgets its view", {
+  kernel <- local_live_kernel()
+  widget <- as_widget(fake_htmlwidget())
+  withr::defer(widget$close())
+  hera::display(widget)
+
+  comm <- open_view(kernel, widget$id)
+  view <- widget$views[[1]]
+  kernel$frontend_close(comm)
+
+  expect_length(widget$views, 0L)
+  expect_true(view$is_closed())
+  expect_error(
+    view$send("x", list()),
+    class = "jupyter_htmlwidgets_closed_view"
+  )
+})
+
+test_that("closing a widget closes its views, and forgets it", {
+  kernel <- local_live_kernel()
+  widget <- as_widget(fake_htmlwidget())
+  hera::display(widget)
+  comm <- open_view(kernel, widget$id)
+
+  widget$close()
+  expect_identical(kernel$sent(comm)[[2]]$type, "close")
+  expect_null(the$widgets[[widget$id]])
+
+  # A page that opens it later is told it is gone.
+  later <- open_view(kernel, widget$id)
+  expect_identical(
+    kernel$sent(later)[[1]]$data,
+    list(reason = "unknown-widget")
+  )
+})
+
+test_that("as_widget() and friends check their arguments", {
+  widget <- as_widget(fake_htmlwidget())
+  withr::defer(widget$close())
+  expect_identical(as_widget(widget), widget)
+  expect_snapshot(error = TRUE, {
+    as_widget(1)
+    on_input(1, "x", identity)
+    update_widget(widget, 1)
+  })
+})
