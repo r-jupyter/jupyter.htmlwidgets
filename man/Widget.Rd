@@ -72,6 +72,13 @@ a class that inherits from it.}
     \item{\code{inputs}}{The last value of each input, from any view, a named
 list, read-only.}
 
+    \item{\code{element_id}}{The htmlwidget's element id, which its inputs
+and proxies name, read-only.}
+
+    \item{\code{dependencies}}{The resolved dependencies whose files views may
+ask for: the htmlwidget's, and those custom messages carried,
+read-only.}
+
     \item{\code{render}}{The \code{render} message for the views, and the resolved
 dependencies it lists, read-only. For the views.}
   }
@@ -87,8 +94,11 @@ dependencies it lists, read-only. For the views.}
     \item \href{#method-Widget-broadcast}{\code{Widget$broadcast()}}
     \item \href{#method-Widget-update}{\code{Widget$update()}}
     \item \href{#method-Widget-close}{\code{Widget$close()}}
+    \item \href{#method-Widget-is_closed}{\code{Widget$is_closed()}}
     \item \href{#method-Widget-print}{\code{Widget$print()}}
     \item \href{#method-Widget-add_view}{\code{Widget$add_view()}}
+    \item \href{#method-Widget-on_close}{\code{Widget$on_close()}}
+    \item \href{#method-Widget-add_dependency}{\code{Widget$add_dependency()}}
     \item \href{#method-Widget-remove_view}{\code{Widget$remove_view()}}
     \item \href{#method-Widget-clone}{\code{Widget$clone()}}
   }
@@ -179,9 +189,10 @@ does in Shiny. Views that open later receive it too.
     \if{html}{\out{<div class="arguments">}}
     \describe{
       \item{\code{type}}{The message's type.}
-      \item{\code{message}}{The message, a list sent as JSON, or a function of the
-\link{WidgetView} that returns it, for a message of each view's own. A
-function reaches the open views only.}
+      \item{\code{message}}{The message, sent as JSON as Shiny sends it, or a
+function of the \link{WidgetView} that returns it, for a message of each
+view's own. A function reaches the open views only. HTML
+dependencies in it are sent as entries of the manifest.}
     }
     \if{html}{\out{</div>}}
   }
@@ -217,7 +228,8 @@ the name of a method of the widget's \code{view_class}, called with
 \subsection{\code{Widget$update()}}{
   Give the widget a new htmlwidget, which all its views
 render, as Shiny renders an output again. The custom messages sent
-until then are forgotten.
+until then are forgotten. The widget keeps its element id, which
+its inputs and proxies use, whatever the htmlwidget's is.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
     \preformatted{Widget$update(htmlwidget)}
@@ -241,6 +253,18 @@ is no longer available.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
     \preformatted{Widget$close()}
+    \if{html}{\out{</div>}}
+  }
+}
+
+\if{html}{\out{<hr>}}
+\if{html}{\out{<a id="method-Widget-is_closed"></a>}}
+\if{latex}{\out{\hypertarget{method-Widget-is_closed}{}}}
+\subsection{\code{Widget$is_closed()}}{
+  Whether the widget is closed.
+  \subsection{Usage}{
+    \if{html}{\out{<div class="r">}}
+    \preformatted{Widget$is_closed()}
     \if{html}{\out{</div>}}
   }
 }
@@ -279,6 +303,48 @@ the comm target.
     \if{html}{\out{<div class="arguments">}}
     \describe{
       \item{\code{comm}}{The comm.}
+    }
+    \if{html}{\out{</div>}}
+  }
+}
+
+\if{html}{\out{<hr>}}
+\if{html}{\out{<a id="method-Widget-on_close"></a>}}
+\if{latex}{\out{\hypertarget{method-Widget-on_close}{}}}
+\subsection{\code{Widget$on_close()}}{
+  Call \code{fun} when the widget is closed.
+  \subsection{Usage}{
+    \if{html}{\out{<div class="r">}}
+    \preformatted{Widget$on_close(fun)}
+    \if{html}{\out{</div>}}
+  }
+  \subsection{Arguments}{
+    \if{html}{\out{<div class="arguments">}}
+    \describe{
+      \item{\code{fun}}{A function without arguments.}
+    }
+    \if{html}{\out{</div>}}
+  }
+  \subsection{Returns}{
+    A function that stops it.
+  }
+}
+
+\if{html}{\out{<hr>}}
+\if{html}{\out{<a id="method-Widget-add_dependency"></a>}}
+\if{latex}{\out{\hypertarget{method-Widget-add_dependency}{}}}
+\subsection{\code{Widget$add_dependency()}}{
+  Serve the files of a dependency that a custom message
+carries, until the widget gets a new htmlwidget.
+  \subsection{Usage}{
+    \if{html}{\out{<div class="r">}}
+    \preformatted{Widget$add_dependency(dependency)}
+    \if{html}{\out{</div>}}
+  }
+  \subsection{Arguments}{
+    \if{html}{\out{<div class="arguments">}}
+    \describe{
+      \item{\code{dependency}}{A resolved HTML dependency.}
     }
     \if{html}{\out{</div>}}
   }

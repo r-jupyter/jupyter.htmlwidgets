@@ -173,6 +173,9 @@ Widget <- R6::R6Class(
       for (callback in private$callbacks_[[name]]) {
         callback_call(callback, value = value, view = view, input = name)
       }
+      # As Shiny flushes after observers: what proxies in the callbacks
+      # deferred is sent now, not after the next cell.
+      flush_run()
 
       invisible(self)
     },
@@ -182,9 +185,10 @@ Widget <- R6::R6Class(
     #'   does in Shiny. Views that open later receive it too.
     #'
     #' @param type The message's type.
-    #' @param message The message, a list sent as JSON, or a function of the
-    #'   [WidgetView] that returns it, for a message of each view's own. A
-    #'   function reaches the open views only.
+    #' @param message The message, sent as JSON as Shiny sends it, or a
+    #'   function of the [WidgetView] that returns it, for a message of each
+    #'   view's own. A function reaches the open views only. HTML
+    #'   dependencies in it are sent as entries of the manifest.
     send = function(type, message) {
       if (is.function(message)) {
         compute <- message
@@ -218,12 +222,14 @@ Widget <- R6::R6Class(
 
     #' @description Give the widget a new htmlwidget, which all its views
     #'   render, as Shiny renders an output again. The custom messages sent
-    #'   until then are forgotten.
+    #'   until then are forgotten. The widget keeps its element id, which
+    #'   its inputs and proxies use, whatever the htmlwidget's is.
     #'
     #' @param htmlwidget An htmlwidget.
     update = function(htmlwidget) {
       private$set_htmlwidget(htmlwidget)
       private$log_ <- list()
+      private$dependencies_ <- list()
       for (view in self$views) {
         view$render()
       }
@@ -236,10 +242,28 @@ Widget <- R6::R6Class(
       for (view in self$views) {
         view$close()
       }
+      callbacks <- private$on_close_
+      private$on_close_ <- list()
+      for (callback in callbacks) {
+        tryCatch(
+          callback$fun(),
+          error = function(e) {
+            cli::cli_warn(
+              "A callback of the widget's closing failed.",
+              parent = e
+            )
+          }
+        )
+      }
       if (exists(private$id_, envir = the$widgets, inherits = FALSE)) {
         rm(list = private$id_, envir = the$widgets)
       }
       invisible(self)
+    },
+
+    #' @description Whether the widget is closed.
+    is_closed = function() {
+      !identical(the$widgets[[private$id_]], self)
     },
 
     #' @description Print a short description of the widget.
@@ -268,6 +292,39 @@ Widget <- R6::R6Class(
         view$send_data(data)
       }
       invisible(view)
+    },
+
+    #' @description Call `fun` when the widget is closed.
+    #' @param fun A function without arguments.
+    #' @return A function that stops it.
+    on_close = function(fun) {
+      private$on_close_count_ <- private$on_close_count_ + 1L
+      id <- private$on_close_count_
+      private$on_close_[[length(private$on_close_) + 1L]] <- list(
+        id = id,
+        fun = fun
+      )
+      function() {
+        private$on_close_ <- Filter(function(c) c$id != id, private$on_close_)
+        invisible(NULL)
+      }
+    },
+
+    #' @description Serve the files of a dependency that a custom message
+    #'   carries, until the widget gets a new htmlwidget.
+    #' @param dependency A resolved HTML dependency.
+    add_dependency = function(dependency) {
+      known <- Find(
+        function(d) {
+          identical(d$name, dependency$name) &&
+            identical(d$version, dependency$version)
+        },
+        self$dependencies
+      )
+      if (is.null(known)) {
+        private$dependencies_ <- c(private$dependencies_, list(dependency))
+      }
+      invisible(self)
     },
 
     #' @description Forget a view, once its comm is closed.
@@ -316,6 +373,25 @@ Widget <- R6::R6Class(
       as.list(private$inputs_)
     },
 
+    #' @field element_id The htmlwidget's element id, which its inputs
+    #'   and proxies name, read-only.
+    element_id = function(value) {
+      if (!missing(value)) {
+        cli::cli_abort("{.field element_id} is read-only.")
+      }
+      private$element_id_
+    },
+
+    #' @field dependencies The resolved dependencies whose files views may
+    #'   ask for: the htmlwidget's, and those custom messages carried,
+    #'   read-only.
+    dependencies = function(value) {
+      if (!missing(value)) {
+        cli::cli_abort("{.field dependencies} is read-only.")
+      }
+      c(private$render_$dependencies, private$dependencies_)
+    },
+
     #' @field render The `render` message for the views, and the resolved
     #'   dependencies it lists, read-only. For the views.
     render = function(value) {
@@ -335,9 +411,16 @@ Widget <- R6::R6Class(
     callbacks_ = NULL,
     inputs_ = NULL,
     log_ = list(),
+    dependencies_ = list(),
+    on_close_ = list(),
+    on_close_count_ = 0L,
 
     custom_data = function(type, message) {
-      list(method = "custom", type = type, message = message)
+      list(
+        method = "custom",
+        type = type,
+        message = custom_message(message, self)
+      )
     },
 
     # The element id is the widget's, rather than one that htmlwidgets draws
@@ -346,7 +429,10 @@ Widget <- R6::R6Class(
       if (!inherits(htmlwidget, "htmlwidget")) {
         cli::cli_abort("{.arg htmlwidget} must be an htmlwidget.")
       }
-      if (is.null(htmlwidget$elementId)) {
+      if (!is.null(private$element_id_)) {
+        # A replacement keeps the element id that proxies address.
+        htmlwidget$elementId <- private$element_id_
+      } else if (is.null(htmlwidget$elementId)) {
         htmlwidget$elementId <- paste0(
           "htmlwidget-",
           gsub("-", "", private$id_)
@@ -473,9 +559,14 @@ WidgetView <- R6::R6Class(
     #' @description Send a custom message to this view only.
     #'
     #' @param type The message's type.
-    #' @param message The message, a list sent as JSON.
+    #' @param message The message, sent as JSON as Shiny sends it. HTML
+    #'   dependencies in it are sent as entries of the manifest.
     send = function(type, message) {
-      self$send_data(list(method = "custom", type = type, message = message))
+      self$send_data(list(
+        method = "custom",
+        type = type,
+        message = custom_message(message, self$widget)
+      ))
     },
 
     #' @description Send data over the comm.
@@ -563,7 +654,7 @@ WidgetView <- R6::R6Class(
     # can't serve them: their bytes as buffers, each file with the index of
     # its buffer. Only the files of the widget's dependencies are served.
     send_files = function(data) {
-      dependencies <- private$widget_$render$dependencies
+      dependencies <- private$widget_$dependencies
       buffers <- list()
 
       files <- lapply(json_records(data$files), function(request) {

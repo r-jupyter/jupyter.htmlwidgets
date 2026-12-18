@@ -24,12 +24,15 @@ Imports:
     hera (>= 1.0.0),
     htmltools,
     httpuv,
+    jsonlite,
     R6,
     rlang
 Suggests:
+    DT,
     htmlwidgets,
-    jsonlite,
     leaflet,
+    plotly,
+    shiny,
     testthat (>= 3.0.0),
     withr
 Config/testthat/edition: 3

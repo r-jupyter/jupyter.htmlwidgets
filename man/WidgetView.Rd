@@ -75,7 +75,8 @@ opened. It is created by the widget, when the page opens the comm.
     \if{html}{\out{<div class="arguments">}}
     \describe{
       \item{\code{type}}{The message's type.}
-      \item{\code{message}}{The message, a list sent as JSON.}
+      \item{\code{message}}{The message, sent as JSON as Shiny sends it. HTML
+dependencies in it are sent as entries of the manifest.}
     }
     \if{html}{\out{</div>}}
   }
