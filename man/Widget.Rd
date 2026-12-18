@@ -69,8 +69,9 @@ a class that inherits from it.}
 
     \item{\code{views}}{The open views, a list, read-only.}
 
-    \item{\code{inputs}}{The last value of each input, from any view, a named
-list, read-only.}
+    \item{\code{inputs}}{The last value of each input, from any view, as a
+read-only list: \code{widget$inputs$zoom}. Where shiny is loaded, they
+are reactive (see \code{\link[=reactive_widget]{reactive_widget()}}).}
 
     \item{\code{element_id}}{The htmlwidget's element id, which its inputs
 and proxies name, read-only.}
