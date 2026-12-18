@@ -132,9 +132,10 @@ WidgetSession <- R6::R6Class(
   )
 )
 
-# Flushing, as Shiny does after an observer: the callbacks that proxies
-# register with onFlushed(). They run after each top-level expression, from
-# a task callback, and after an input's callbacks, which run between cells.
+# Flushing, as Shiny does after an observer: Shiny's pending observers,
+# where shiny is loaded, then the callbacks that proxies register with
+# onFlushed(). They run after each top-level expression, from a task
+# callback, and after an input's callbacks, which run between cells.
 
 flush_task_callback <- "jupyter.htmlwidgets_flush"
 
@@ -175,6 +176,7 @@ flush_ensure_task_callback <- function() {
 flush_run <- function() {
   ran <- integer()
   for (round in 1:10) {
+    reactive_flush()
     pending <- Filter(function(callback) !callback$id %in% ran, the$flush)
     if (!length(pending)) {
       break

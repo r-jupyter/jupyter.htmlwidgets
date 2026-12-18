@@ -115,8 +115,11 @@ Widget <- R6::R6Class(
       private$views_ <- new.env(parent = emptyenv())
       private$callbacks_ <- new.env(parent = emptyenv())
       private$inputs_ <- new.env(parent = emptyenv())
+      private$signals_ <- new.env(parent = emptyenv())
       private$set_htmlwidget(htmlwidget)
       the$widgets[[private$id_]] <- self
+      # Flushes run observers that read the widget's inputs, after cells.
+      flush_ensure_task_callback()
     },
 
     #' @description Register a callback for an input.
@@ -169,12 +172,14 @@ Widget <- R6::R6Class(
         return(invisible(self))
       }
       private$inputs_[[name]] <- value
+      input_invalidate(private$signals_, name)
 
       for (callback in private$callbacks_[[name]]) {
         callback_call(callback, value = value, view = view, input = name)
       }
-      # As Shiny flushes after observers: what proxies in the callbacks
-      # deferred is sent now, not after the next cell.
+      # As Shiny flushes after an input: observers that read it run, and
+      # what proxies in them and in the callbacks deferred is sent now, not
+      # after the next cell.
       flush_run()
 
       invisible(self)
@@ -364,13 +369,20 @@ Widget <- R6::R6Class(
       unname(as.list(private$views_))
     },
 
-    #' @field inputs The last value of each input, from any view, a named
-    #'   list, read-only.
+    #' @field inputs The last value of each input, from any view, as a
+    #'   read-only list: `widget$inputs$zoom`. Where shiny is loaded, they
+    #'   are reactive (see [reactive_widget()]).
     inputs = function(value) {
       if (!missing(value)) {
         cli::cli_abort("{.field inputs} is read-only.")
       }
-      as.list(private$inputs_)
+      new_widget_inputs(
+        get = function(name) {
+          input_depend(input_signal(private$signals_, name))
+          private$inputs_[[name]]
+        },
+        names = function() sort(ls(private$inputs_))
+      )
     },
 
     #' @field element_id The htmlwidget's element id, which its inputs
@@ -410,6 +422,7 @@ Widget <- R6::R6Class(
     views_ = NULL,
     callbacks_ = NULL,
     inputs_ = NULL,
+    signals_ = NULL,
     log_ = list(),
     dependencies_ = list(),
     on_close_ = list(),
