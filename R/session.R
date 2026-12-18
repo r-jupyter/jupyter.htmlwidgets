@@ -67,13 +67,38 @@ WidgetSession <- R6::R6Class(
       private$widget_$element_id
     },
 
-    #' @description Call `fun` when the session flushes.
+    #' @description Call `fun` when the session flushes, until the widget
+    #'   is closed.
     #' @param fun A function without arguments.
     #' @param once Whether to call it at the next flush only, or at every
     #'   flush.
     #' @return A function that stops it.
     onFlushed = function(fun, once = TRUE) {
-      flush_on(fun, once = once)
+      if (!is.function(fun)) {
+        cli::cli_abort("{.arg fun} must be a function.")
+      }
+      widget <- private$widget_
+      if (widget$is_closed()) {
+        return(function() invisible(NULL))
+      }
+      # The widget's closing stops the callback; a callback that runs once
+      # no longer needs to be stopped then.
+      stop_close <- NULL
+      callback <- if (isTRUE(once)) {
+        function() {
+          stop_close()
+          fun()
+        }
+      } else {
+        fun
+      }
+      stop_flush <- flush_on(callback, once = once)
+      stop_close <- widget$on_close(stop_flush)
+      function() {
+        stop_flush()
+        stop_close()
+        invisible(NULL)
+      }
     },
 
     #' @description Call `fun` when the widget is closed.
@@ -145,16 +170,21 @@ flush_ensure_task_callback <- function() {
   }
 }
 
-# Run the flush callbacks. Callbacks that flushing registers, as a proxy
-# called from another, run too, a few rounds at most.
+# Run the flush callbacks, each once. Callbacks that flushing registers, as
+# a proxy called from another, run too, a few rounds at most.
 flush_run <- function() {
+  ran <- integer()
   for (round in 1:10) {
-    pending <- the$flush
+    pending <- Filter(function(callback) !callback$id %in% ran, the$flush)
     if (!length(pending)) {
       break
     }
-    the$flush <- Filter(function(callback) !callback$once, pending)
-    seen <- vapply(pending, function(callback) callback$id, 0L)
+    ids <- vapply(pending, function(callback) callback$id, 0L)
+    ran <- c(ran, ids)
+    the$flush <- Filter(
+      function(callback) !(callback$once && callback$id %in% ids),
+      the$flush
+    )
 
     for (callback in pending) {
       tryCatch(
@@ -163,11 +193,6 @@ flush_run <- function() {
           cli::cli_warn("A flush callback failed.", parent = e)
         }
       )
-    }
-
-    added <- setdiff(vapply(the$flush, function(c) c$id, 0L), seen)
-    if (!length(added)) {
-      break
     }
   }
   invisible(NULL)

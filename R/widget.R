@@ -222,7 +222,8 @@ Widget <- R6::R6Class(
 
     #' @description Give the widget a new htmlwidget, which all its views
     #'   render, as Shiny renders an output again. The custom messages sent
-    #'   until then are forgotten.
+    #'   until then are forgotten. The widget keeps its element id, which
+    #'   its inputs and proxies use, whatever the htmlwidget's is.
     #'
     #' @param htmlwidget An htmlwidget.
     update = function(htmlwidget) {
@@ -258,6 +259,11 @@ Widget <- R6::R6Class(
         rm(list = private$id_, envir = the$widgets)
       }
       invisible(self)
+    },
+
+    #' @description Whether the widget is closed.
+    is_closed = function() {
+      !identical(the$widgets[[private$id_]], self)
     },
 
     #' @description Print a short description of the widget.
@@ -423,7 +429,10 @@ Widget <- R6::R6Class(
       if (!inherits(htmlwidget, "htmlwidget")) {
         cli::cli_abort("{.arg htmlwidget} must be an htmlwidget.")
       }
-      if (is.null(htmlwidget$elementId)) {
+      if (!is.null(private$element_id_)) {
+        # A replacement keeps the element id that proxies address.
+        htmlwidget$elementId <- private$element_id_
+      } else if (is.null(htmlwidget$elementId)) {
         htmlwidget$elementId <- paste0(
           "htmlwidget-",
           gsub("-", "", private$id_)
@@ -550,9 +559,14 @@ WidgetView <- R6::R6Class(
     #' @description Send a custom message to this view only.
     #'
     #' @param type The message's type.
-    #' @param message The message, a list sent as JSON.
+    #' @param message The message, sent as JSON as Shiny sends it. HTML
+    #'   dependencies in it are sent as entries of the manifest.
     send = function(type, message) {
-      self$send_data(list(method = "custom", type = type, message = message))
+      self$send_data(list(
+        method = "custom",
+        type = type,
+        message = custom_message(message, self$widget)
+      ))
     },
 
     #' @description Send data over the comm.

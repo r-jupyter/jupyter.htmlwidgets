@@ -124,7 +124,8 @@ address the widget through it.
 \if{html}{\out{<a id="method-WidgetSession-onFlushed"></a>}}
 \if{latex}{\out{\hypertarget{method-WidgetSession-onFlushed}{}}}
 \subsection{\code{WidgetSession$onFlushed()}}{
-  Call \code{fun} when the session flushes.
+  Call \code{fun} when the session flushes, until the widget
+is closed.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
     \preformatted{WidgetSession$onFlushed(fun, once = TRUE)}

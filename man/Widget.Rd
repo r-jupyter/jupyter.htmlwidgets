@@ -94,6 +94,7 @@ dependencies it lists, read-only. For the views.}
     \item \href{#method-Widget-broadcast}{\code{Widget$broadcast()}}
     \item \href{#method-Widget-update}{\code{Widget$update()}}
     \item \href{#method-Widget-close}{\code{Widget$close()}}
+    \item \href{#method-Widget-is_closed}{\code{Widget$is_closed()}}
     \item \href{#method-Widget-print}{\code{Widget$print()}}
     \item \href{#method-Widget-add_view}{\code{Widget$add_view()}}
     \item \href{#method-Widget-on_close}{\code{Widget$on_close()}}
@@ -227,7 +228,8 @@ the name of a method of the widget's \code{view_class}, called with
 \subsection{\code{Widget$update()}}{
   Give the widget a new htmlwidget, which all its views
 render, as Shiny renders an output again. The custom messages sent
-until then are forgotten.
+until then are forgotten. The widget keeps its element id, which
+its inputs and proxies use, whatever the htmlwidget's is.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
     \preformatted{Widget$update(htmlwidget)}
@@ -251,6 +253,18 @@ is no longer available.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
     \preformatted{Widget$close()}
+    \if{html}{\out{</div>}}
+  }
+}
+
+\if{html}{\out{<hr>}}
+\if{html}{\out{<a id="method-Widget-is_closed"></a>}}
+\if{latex}{\out{\hypertarget{method-Widget-is_closed}{}}}
+\subsection{\code{Widget$is_closed()}}{
+  Whether the widget is closed.
+  \subsection{Usage}{
+    \if{html}{\out{<div class="r">}}
+    \preformatted{Widget$is_closed()}
     \if{html}{\out{</div>}}
   }
 }
