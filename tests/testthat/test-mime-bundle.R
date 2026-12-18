@@ -1,5 +1,5 @@
-# Outside a kernel there are no comms: widgets show as a standalone page,
-# and creating a view fails with hera's error.
+# Outside a kernel there are no comms: widgets show as text, and creating a
+# view fails with hera's error. Widgets never render statically.
 
 fake_htmlwidget <- function() {
   structure(
@@ -8,86 +8,52 @@ fake_htmlwidget <- function() {
   )
 }
 
-# What a widget package's htmlwidget gives htmltools: its markup, and its
-# dependencies, as files in the R library.
-local({
-  directory <- tempfile("fake-widget-")
-  dir.create(directory)
-  writeLines("window.fakeWidget = true;", file.path(directory, "fake.js"))
-
-  registerS3method(
-    "as.tags",
-    "fake_widget",
-    function(x, ...) {
-      htmltools::tagList(
-        htmltools::tags$div(id = "fake-widget", class = "html-widget"),
-        htmltools::htmlDependency(
-          "fake",
-          "1.0.0",
-          src = directory,
-          script = "fake.js"
-        )
-      )
-    },
-    envir = asNamespace("htmltools")
-  )
-})
-
-test_that("widgets offer text, a page and the extension's MIME type", {
-  types <- c(
-    "text/plain",
-    "text/html",
-    "application/vnd.r-jupyter.htmlwidget+json"
-  )
+test_that("widgets offer text and the extension's MIME type", {
+  types <- c("text/plain", "application/vnd.r-jupyter.htmlwidget+json")
   widget <- Widget$new(fake_htmlwidget())
 
   expect_identical(hera::mime_types(widget), types)
   expect_identical(hera::mime_types(fake_htmlwidget()), types)
 })
 
-test_that("without comms, widgets and htmlwidgets show as a standalone page", {
+test_that("without comms, widgets and htmlwidgets show as text", {
   widget <- Widget$new(fake_htmlwidget())
 
   for (x in list(widget, fake_htmlwidget())) {
     bundle <- hera::mime_bundle(x)
-    expect_named(bundle$data, c("text/plain", "text/html"))
-    expect_match(bundle$data[["text/plain"]], "requires support for")
-
-    page <- bundle$data[["text/html"]]
-    expect_match(page, "^<!doctype html>")
-    expect_match(
-      page,
-      '<div id="fake-widget" class="html-widget"></div>',
-      fixed = TRUE
+    expect_identical(
+      bundle$data,
+      list(
+        "text/plain" = "HTML widget requires a Jupyter notebook with the xeus-r kernel."
+      )
     )
-    # The dependency is inlined: the notebook can't reach the R library.
-    expect_match(
-      page,
-      '<script src="data:application/javascript;base64,',
-      fixed = TRUE
-    )
+    expect_length(bundle$metadata, 0L)
 
-    expect_identical(bundle$metadata, list("text/html" = list(isolated = TRUE)))
+    # Even when a page is asked for.
+    bundle <- hera::mime_bundle(x, mimetypes = c("text/plain", "text/html"))
+    expect_named(bundle$data, "text/plain")
   }
 
   expect_length(widget$views, 0L)
 })
 
-test_that("the page is left out when it isn't asked for", {
-  bundle <- hera::mime_bundle(
-    fake_htmlwidget(),
-    mimetypes = c("text/plain", "application/vnd.r-jupyter.htmlwidget+json")
-  )
-  expect_named(bundle$data, "text/plain")
-  expect_length(bundle$metadata, 0L)
-})
-
-test_that("a bundle without text or page has no data outside a kernel", {
+test_that("a bundle without text has no data outside a kernel", {
   bundle <- hera::mime_bundle(
     fake_htmlwidget(),
     mimetypes = "application/vnd.r-jupyter.htmlwidget+json"
   )
   expect_length(bundle$data, 0L)
+})
+
+test_that("the text of a live output names the extension", {
+  local_mocked_bindings(
+    xeusr_has_capability = function(capability) TRUE,
+    .package = "hera"
+  )
+  expect_identical(
+    widget_text_bundle("text/plain")$data[["text/plain"]],
+    "HTML widget requires the JupyterLab extension jupyterlab-r-htmlwidget."
+  )
 })
 
 test_that("views need a kernel", {

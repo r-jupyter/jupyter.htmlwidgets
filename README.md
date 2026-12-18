@@ -13,16 +13,15 @@ as they would in Shiny, without a Shiny server.
 
 It works with the JupyterLab extension
 [jupyterlab-r-htmlwidget](https://github.com/r-jupyter/jupyterlab-r-htmlwidget),
-which renders the widgets. Outside a kernel, widgets show as a
-standalone page, with their dependencies inlined: they render, but send
-nothing back to R. Where the extension is not installed, they show as
-text.
+which renders the widgets. Widgets never render statically: outside a
+kernel, or where the extension is not installed, they show as text that
+says what is missing.
 
 ## Installation
 
-jupyter.htmlwidgets needs xeus-r 0.12.0 or later, and
-[hera](https://github.com/r-jupyter/hera). Install the development
-versions from GitHub:
+jupyter.htmlwidgets needs xeus-r 1.0.0 or later, and
+[hera](https://github.com/r-jupyter/hera) 1.0.0 or later. Install the
+development versions from GitHub:
 
 ``` r
 # install.packages("pak")
