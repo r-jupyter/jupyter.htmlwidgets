@@ -87,7 +87,8 @@ widget_id_new <- function() {
 #' m$fly_to(43.61, 3.88, 12)
 #' ```
 #'
-#' Views that open later, as a page that is reloaded, get the calls too.
+#' Only the views open at the time get the calls: views that open later,
+#' as a page that is reloaded, don't.
 #'
 #' @export
 Widget <- R6::R6Class(
@@ -182,7 +183,8 @@ Widget <- R6::R6Class(
     #'
     #' @param type The message's type.
     #' @param message The message, a list sent as JSON, or a function of the
-    #'   [WidgetView] that returns it, for a message of each view's own.
+    #'   [WidgetView] that returns it, for a message of each view's own. A
+    #'   function reaches the open views only.
     send = function(type, message) {
       if (is.function(message)) {
         compute <- message
@@ -191,24 +193,23 @@ Widget <- R6::R6Class(
         }))
       }
       data <- private$custom_data(type, message)
-      self$broadcast(function(view) view$send_data(data))
+      private$log_ <- c(private$log_, list(data))
+      for (view in self$views) {
+        view$send_data(data)
+      }
+      invisible(self)
     },
 
-    #' @description Call a function, or a method, for each view: the open
-    #'   views, and, with `later = TRUE`, those that open later, after the
-    #'   messages sent before it, until `$update()`. An error for one view
-    #'   is a warning: the other views still get theirs.
+    #' @description Call a function, or a method, for each open view. Views
+    #'   that open later don't get it. An error for one view is a warning:
+    #'   the other views still get theirs.
     #'
     #' @param method A function, called with the [WidgetView] and `...`, or
-    #'   the name of a method of [WidgetView], called with `...`.
+    #'   the name of a method of the widget's `view_class`, called with
+    #'   `...`.
     #' @param ... Arguments for `method`.
-    #' @param later Whether views that open later get it too, as a page
-    #'   that is reloaded. `FALSE` for what concerns the open views only.
-    broadcast = function(method, ..., later = TRUE) {
+    broadcast = function(method, ...) {
       call <- view_call(method, ..., view_class = self$view_class)
-      if (isTRUE(later)) {
-        private$log_ <- c(private$log_, list(call))
-      }
       for (view in self$views) {
         call(view)
       }
@@ -263,8 +264,8 @@ Widget <- R6::R6Class(
       view <- self$view_class$new(self, comm)
       private$views_[[comm$id]] <- view
       view$render()
-      for (call in private$log_) {
-        call(view)
+      for (data in private$log_) {
+        view$send_data(data)
       }
       invisible(view)
     },

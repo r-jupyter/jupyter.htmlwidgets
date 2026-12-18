@@ -217,20 +217,26 @@ test_that("custom messages go to all views, and new views replay them", {
   expect_length(widget$views, 2L)
 })
 
-test_that("a message can be computed for each view, new ones too", {
+test_that("a message can be computed for each open view", {
   kernel <- local_live_kernel()
   widget <- as_widget(fake_htmlwidget())
   withr::defer(widget$close())
   hera::display(widget)
 
   first <- open_view(kernel, widget$id)
+  second <- open_view(kernel, widget$id)
   widget$send("fake-calls", function(view) list(comm = view$comm$id))
   expect_identical(sent_data(kernel, first)[[2]]$message, list(comm = first$id))
-
-  second <- open_view(kernel, widget$id)
   expect_identical(
     sent_data(kernel, second)[[2]]$message,
     list(comm = second$id)
+  )
+
+  # Views that open later don't get it.
+  third <- open_view(kernel, widget$id)
+  expect_identical(
+    vapply(sent_data(kernel, third), function(d) d$method, ""),
+    "render"
   )
 })
 
@@ -253,26 +259,9 @@ test_that("broadcast() calls a function or a method for each view", {
   widget$broadcast("send", "fake-calls", list(zoom = 3))
   expect_identical(sent_data(kernel, first)[[2]]$message, list(zoom = 3L))
 
-  # Views that open later get both, in order, after render.
+  # Views that open later get neither.
   second <- open_view(kernel, widget$id)
-  expect_identical(seen, c(paste0(first$id, "!"), paste0(second$id, "!")))
-  expect_identical(
-    vapply(sent_data(kernel, second), function(d) d$method, ""),
-    c("render", "custom")
-  )
-})
-
-test_that("broadcast(later = FALSE) concerns the open views only", {
-  kernel <- local_live_kernel()
-  widget <- as_widget(fake_htmlwidget())
-  withr::defer(widget$close())
-  hera::display(widget)
-  first <- open_view(kernel, widget$id)
-
-  widget$broadcast("send", "fake-calls", list(once = TRUE), later = FALSE)
-  expect_length(sent_data(kernel, first), 2L)
-
-  second <- open_view(kernel, widget$id)
+  expect_identical(seen, paste0(first$id, "!"))
   expect_identical(
     vapply(sent_data(kernel, second), function(d) d$method, ""),
     "render"
@@ -399,12 +388,11 @@ test_that("subclasses make views of their view_class, and broadcast to them", {
   withr::defer(widget$close())
   hera::display(widget)
   first <- open_view(kernel, widget$id)
+  second <- open_view(kernel, widget$id)
   expect_s3_class(widget$views[[1]], "FakeView")
 
   widget$zoom_to(7)
   expect_identical(sent_data(kernel, first)[[2]]$message, list(zoom = 7L))
-
-  second <- open_view(kernel, widget$id)
   expect_identical(sent_data(kernel, second)[[2]]$message, list(zoom = 7L))
 
   expect_error(widget$broadcast("fly_to"), "<FakeView> has no method")

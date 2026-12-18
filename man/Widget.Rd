@@ -48,7 +48,8 @@ m
 m$fly_to(43.61, 3.88, 12)
 }\if{html}{\out{</div>}}
 
-Views that open later, as a page that is reloaded, get the calls too.
+Only the views open at the time get the calls: views that open later,
+as a page that is reloaded, don't.
 }
 
 \section{Public fields}{
@@ -179,7 +180,8 @@ does in Shiny. Views that open later receive it too.
     \describe{
       \item{\code{type}}{The message's type.}
       \item{\code{message}}{The message, a list sent as JSON, or a function of the
-\link{WidgetView} that returns it, for a message of each view's own.}
+\link{WidgetView} that returns it, for a message of each view's own. A
+function reaches the open views only.}
     }
     \if{html}{\out{</div>}}
   }
@@ -189,23 +191,21 @@ does in Shiny. Views that open later receive it too.
 \if{html}{\out{<a id="method-Widget-broadcast"></a>}}
 \if{latex}{\out{\hypertarget{method-Widget-broadcast}{}}}
 \subsection{\code{Widget$broadcast()}}{
-  Call a function, or a method, for each view: the open
-views, and, with \code{later = TRUE}, those that open later, after the
-messages sent before it, until \verb{$update()}. An error for one view
-is a warning: the other views still get theirs.
+  Call a function, or a method, for each open view. Views
+that open later don't get it. An error for one view is a warning:
+the other views still get theirs.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
-    \preformatted{Widget$broadcast(method, ..., later = TRUE)}
+    \preformatted{Widget$broadcast(method, ...)}
     \if{html}{\out{</div>}}
   }
   \subsection{Arguments}{
     \if{html}{\out{<div class="arguments">}}
     \describe{
       \item{\code{method}}{A function, called with the \link{WidgetView} and \code{...}, or
-the name of a method of \link{WidgetView}, called with \code{...}.}
+the name of a method of the widget's \code{view_class}, called with
+\code{...}.}
       \item{\code{...}}{Arguments for \code{method}.}
-      \item{\code{later}}{Whether views that open later get it too, as a page
-that is reloaded. \code{FALSE} for what concerns the open views only.}
     }
     \if{html}{\out{</div>}}
   }
