@@ -21,7 +21,7 @@ Depends:
 Imports:
     cli,
     glue,
-    hera (>= 0.7.0.9000),
+    hera (>= 1.0.0),
     htmltools,
     httpuv,
     jsonlite,

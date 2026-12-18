@@ -33,12 +33,13 @@ checks it.
   misunderstand gets a new protocol version (`widget_protocol_version`
   here, `PROTOCOL_VERSIONS` in the extension), and PROTOCOL.md first.
 - The package uses the kernel only through
-  [hera](https://github.com/r-jupyter/hera) (`>= 0.7.0.9000`):
+  [hera](https://github.com/r-jupyter/hera) (`>= 1.0.0`):
   `comm_new()`, and `xeusr_has_capability("comm")` before showing a
-  widget. Where there are no comms, as outside a kernel, widgets and
-  htmlwidgets show as a standalone `text/html` page, the one hera makes
-  for htmltools tags from `htmltools::as.tags()`. Live outputs don't
-  carry it (an open question in r-jupyter/roadmap#14).
+  widget. hera represents no class itself: this package represents
+  htmlwidgets, and says what users need to install.
+- Widgets never render statically. Where there are no comms, as outside
+  a kernel, widgets and htmlwidgets show as text; a live output's text,
+  shown where the extension isn't installed, names the extension.
 - It registers `mime_bundle()` and `mime_types()` methods for `Widget`,
   `WidgetView` and `htmlwidget` on hera's generics.
 - It must load outside a kernel.
