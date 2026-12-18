@@ -83,3 +83,44 @@ test_that("exposed values arrive as the app's inputs", {
   )
   expect_identical(app$inputs$n, 7L)
 })
+
+test_that("over a socket, R values cross both ways, with no page", {
+  skip_on_cran()
+  skip_if_not_installed("callr")
+  skip_if_not_installed("shiny")
+  skip_if_not_installed("htmlwidgets")
+  skip_if_not_installed("later")
+  directory <- system.file(
+    "examples",
+    "socket-app",
+    package = "jupyter.htmlwidgets"
+  )
+  skip_if_not(nzchar(directory), "The installed package has no example app.")
+
+  app <- run_app(directory, transport = "socket")
+  withr::defer(if (!app$is_closed()) app$close())
+
+  # As the kernel's event loop would, between cells.
+  wait_for <- function(condition) {
+    deadline <- Sys.time() + 20
+    while (!isTRUE(condition()) && Sys.time() < deadline) {
+      later::run_now(0.1)
+    }
+    expect_true(condition())
+  }
+
+  wait_for(function() identical(app$inputs$rows, 3L))
+
+  data <- data.frame(
+    when = as.Date("2026-12-18") + 0:4,
+    kind = factor(c("a", "b", "a", "c", "b"))
+  )
+  app$set(data = data)
+  wait_for(function() identical(app$inputs$rows, 5L))
+  expect_identical(app$inputs$classes, c(when = "Date", kind = "factor"))
+
+  process <- app$process
+  app$close()
+  process$wait(5000)
+  expect_false(process$is_alive())
+})

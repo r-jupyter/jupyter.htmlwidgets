@@ -49,7 +49,7 @@ exposes with \code{\link[=notebook_expose]{notebook_expose()}}.
   Make the widget of an app that runs.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
-    \preformatted{AppWidget$new(htmlwidget, process)}
+    \preformatted{AppWidget$new(htmlwidget, process, connection = NULL)}
     \if{html}{\out{</div>}}
   }
   \subsection{Arguments}{
@@ -57,6 +57,8 @@ exposes with \code{\link[=notebook_expose]{notebook_expose()}}.
     \describe{
       \item{\code{htmlwidget}}{The htmlwidget that shows the app.}
       \item{\code{process}}{The app's process, from \code{\link[callr:r_bg]{callr::r_bg()}}.}
+      \item{\code{connection}}{The socket to the app's process, for the
+\code{"socket"} transport, or \code{NULL}.}
     }
     \if{html}{\out{</div>}}
   }

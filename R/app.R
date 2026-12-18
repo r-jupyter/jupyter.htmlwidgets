@@ -14,9 +14,15 @@
 #' usual: `notebook_value()` gives its default, and the exposed values go
 #' nowhere.
 #'
-#' Values cross through the page that shows the app, as JSON: a data frame
-#' arrives as Shiny sends it, by columns. The app sees the values set since
-#' it was shown, also after the page is reloaded.
+#' Values cross in one of two ways, the `transport`:
+#'
+#' * `"page"`: through the page that shows the app, as JSON. A data frame
+#'   arrives as Shiny sends it, by columns. Nothing crosses while no page
+#'   shows the app. Each of the app's sessions has its own values.
+#' * `"socket"`: over a socket between the kernel and the app's process, as
+#'   R values. Values cross with no page open, and the app's sessions share
+#'   them. The kernel receives the app's values while it is idle where it
+#'   runs R's event handlers then, and otherwise after each cell.
 #'
 #' @param app A Shiny app: an object from [shiny::shinyApp()], or the
 #'   directory of an `app.R`.
@@ -24,6 +30,7 @@
 #'   free one.
 #' @param height The height of the app in the notebook, in pixels.
 #' @param timeout How long to wait for the app to start, in seconds.
+#' @param transport How values cross: `"page"` or `"socket"`.
 #' @param name,default The name of a value, and its value until a cell sets
 #'   it.
 #' @param ... Reactive expressions, named: the values cells read.
@@ -59,15 +66,33 @@
 #' }
 #'
 #' @export
-run_app <- function(app, port = NULL, height = 400, timeout = 30) {
-  rlang::check_installed(c("callr", "shiny", "htmlwidgets"), "to run apps.")
+run_app <- function(
+  app,
+  port = NULL,
+  height = 400,
+  timeout = 30,
+  transport = c("page", "socket")
+) {
+  transport <- rlang::arg_match(transport)
+  packages <- c("callr", "shiny", "htmlwidgets")
+  if (transport == "socket") {
+    packages <- c(packages, "later", "nanonext")
+  }
+  rlang::check_installed(packages, "to run apps.")
   if (is.character(app)) {
     app <- normalizePath(app, mustWork = TRUE)
   }
   port <- port %||% httpuv::randomPort()
+  channel <- if (transport == "socket") channel_listen()
 
   process <- callr::r_bg(
-    function(app, port) {
+    function(app, port, channel_url, token) {
+      if (!is.null(channel_url)) {
+        utils::getFromNamespace("channel_connect", "jupyter.htmlwidgets")(
+          channel_url,
+          token
+        )
+      }
       shiny::runApp(
         app,
         port = port,
@@ -75,13 +100,31 @@ run_app <- function(app, port = NULL, height = 400, timeout = 30) {
         launch.browser = FALSE
       )
     },
-    args = list(app = app, port = port),
+    args = list(
+      app = app,
+      port = port,
+      channel_url = channel$url,
+      token = channel$token
+    ),
     supervise = TRUE
   )
+  connection <- if (!is.null(channel)) {
+    tryCatch(channel_accept(channel, timeout), error = function(e) {
+      process$kill()
+      cli::cli_abort(
+        c("The app failed to start.", i = "{process$read_all_error()}"),
+        parent = e
+      )
+    })
+  }
   url <- sprintf("http://127.0.0.1:%d/", port)
   app_wait(process, port, timeout)
 
-  AppWidget$new(app_htmlwidget(url, height), process = process)
+  AppWidget$new(
+    app_htmlwidget(url, height),
+    process = process,
+    connection = connection
+  )
 }
 
 #' @rdname run_app
@@ -91,6 +134,13 @@ notebook_value <- function(
   default = NULL,
   session = shiny::getDefaultReactiveDomain()
 ) {
+  if (!is.null(the$channel)) {
+    values <- the$notebook_values
+    return(shiny::reactive(values[[name]] %||% default))
+  }
+  if (is.null(session)) {
+    return(shiny::reactive(default))
+  }
   input <- notebook_input(name)
   shiny::reactive(session$input[[input]] %||% default)
 }
@@ -106,15 +156,35 @@ notebook_expose <- function(..., session = shiny::getDefaultReactiveDomain()) {
     local({
       name <- name
       value <- values[[name]]
-      shiny::observe({
-        session$sendCustomMessage(
-          "jupyter-notebook-expose",
-          list(name = name, value = value())
-        )
+      observer <- shiny::observe({
+        message <- list(name = name, value = value())
+        if (!is.null(the$channel)) {
+          channel_write(the$channel, c(list(kind = "expose"), message))
+        } else if (!is.null(session)) {
+          session$sendCustomMessage("jupyter-notebook-expose", message)
+        }
       })
+      # Shiny collects an observer that nothing references, when what it
+      # reads is a reactive expression that nothing else references either,
+      # as `reactive(nrow(data()))` given here: the observer is kept until
+      # its session ends, or for good outside sessions.
+      notebook_keep(observer, session)
     })
   }
   invisible(NULL)
+}
+
+notebook_keep <- function(observer, session) {
+  the$exposed_count <- (the$exposed_count %||% 0L) + 1L
+  key <- as.character(the$exposed_count)
+  the$exposed[[key]] <- observer
+  if (!is.null(session)) {
+    session$onSessionEnded(function() {
+      observer$destroy()
+      the$exposed[[key]] <- NULL
+    })
+  }
+  invisible()
 }
 
 #' @rdname run_app
@@ -149,9 +219,39 @@ AppWidget <- R6::R6Class(
     #' @description Make the widget of an app that runs.
     #' @param htmlwidget The htmlwidget that shows the app.
     #' @param process The app's process, from [callr::r_bg()].
-    initialize = function(htmlwidget, process) {
+    #' @param connection The socket to the app's process, for the
+    #'   `"socket"` transport, or `NULL`.
+    initialize = function(htmlwidget, process, connection = NULL) {
       super$initialize(htmlwidget)
       private$process_ <- process
+      private$connection_ <- connection
+      if (!is.null(connection)) {
+        receive <- function(message) {
+          if (identical(message$kind, "expose") && !self$is_closed()) {
+            self$handle_input(message$name, message$value, view = NULL)
+          }
+        }
+        # While the kernel is idle, where it runs R's event handlers, and
+        # after each cell, where it doesn't.
+        stop_poll <- channel_poll(connection, receive)
+        stop_flush <- flush_on(
+          function() {
+            messages <- tryCatch(
+              channel_read_all(connection),
+              error = function(e) list()
+            )
+            for (message in messages) {
+              receive(message)
+            }
+          },
+          once = FALSE
+        )
+        self$on_close(function() {
+          stop_poll()
+          stop_flush()
+          close(connection)
+        })
+      }
       self$on_close(function() {
         if (process$is_alive()) process$kill()
       })
@@ -166,6 +266,13 @@ AppWidget <- R6::R6Class(
         cli::cli_abort("The values must be named.")
       }
       for (name in names(values)) {
+        if (!is.null(private$connection_)) {
+          channel_write(
+            private$connection_,
+            list(kind = "value", name = name, value = values[[name]])
+          )
+          next
+        }
         self$send(
           "jupyter-notebook-value",
           list(
@@ -190,7 +297,8 @@ AppWidget <- R6::R6Class(
   ),
 
   private = list(
-    process_ = NULL
+    process_ = NULL,
+    connection_ = NULL
   )
 )
 
