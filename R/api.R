@@ -2,7 +2,7 @@
 #'
 #' @description
 #' Printing an htmlwidget shows it live, where the notebook's frontend
-#' renders it. `as_widget()` makes a [Widget] from it, to keep a handle on
+#' renders it. `live_widget()` makes a [Widget] from it, to keep a handle on
 #' it: printing the widget shows it, and every output of it is a view of the
 #' same widget.
 #'
@@ -25,14 +25,14 @@
 #'
 #' @examples
 #' if (requireNamespace("leaflet", quietly = TRUE)) {
-#'   m <- as_widget(leaflet::addTiles(leaflet::leaflet()))
+#'   m <- live_widget(leaflet::addTiles(leaflet::leaflet()))
 #'   m$on("bounds", function(value) str(value))
 #'   m
 #'   m$close()
 #' }
 #'
 #' @export
-as_widget <- function(x) {
+live_widget <- function(x) {
   if (inherits(x, "Widget")) {
     return(x)
   }

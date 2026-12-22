@@ -13,7 +13,7 @@ S3method(mime_types,htmlwidget)
 export(Widget)
 export(WidgetSession)
 export(WidgetView)
-export(as_widget)
+export(live_widget)
 export(widget_session)
 importFrom(R6,R6Class)
 importFrom(hera,

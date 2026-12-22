@@ -14,7 +14,7 @@ all its views, and sends custom messages to all of them. A view that
 opens later receives the custom messages sent since the widget's last
 payload, so that it shows what they changed.
 
-Printing an htmlwidget makes a \code{Widget}; \code{\link[=as_widget]{as_widget()}} keeps a handle on
+Printing an htmlwidget makes a \code{Widget}; \code{\link[=live_widget]{live_widget()}} keeps a handle on
 it.
 }
 \section{Input types}{

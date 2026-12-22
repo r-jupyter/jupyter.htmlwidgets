@@ -73,7 +73,7 @@ test_that("a frontend that speaks another version gets text", {
 
 test_that("a widget shown twice is one widget", {
   kernel <- local_live_kernel()
-  widget <- as_widget(fake_htmlwidget())
+  widget <- live_widget(fake_htmlwidget())
   withr::defer(widget$close())
 
   hera::display(widget)

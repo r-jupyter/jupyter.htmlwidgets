@@ -2,7 +2,7 @@
 # page does.
 local_input_widget <- function(.local_envir = parent.frame()) {
   kernel <- local_live_kernel(.local_envir = .local_envir)
-  widget <- as_widget(fake_htmlwidget())
+  widget <- live_widget(fake_htmlwidget())
   withr::defer(widget$close(), envir = .local_envir)
   hera::display(widget)
   comm <- open_view(kernel, widget$id)

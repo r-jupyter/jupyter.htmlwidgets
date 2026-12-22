@@ -17,7 +17,7 @@ which renders them. It moved here from the extension's repository
   dependencies, and the files a page may ask for.
 - `R/display.R`: `mime_bundle()` methods: the live output, or text that
   says what is missing.
-- `R/api.R`: `as_widget()`. Listening and driving are methods of `Widget`:
+- `R/api.R`: `live_widget()`. Listening and driving are methods of `Widget`:
   `$on()`, `$update()`.
 - `R/inputs.R`: the types of inputs, and their handlers, Shiny's or ours.
 - `R/session.R`: `widget_session()`, the Shiny-like session that the

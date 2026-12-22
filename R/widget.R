@@ -53,7 +53,7 @@ widget_id_new <- function() {
 #' opens later receives the custom messages sent since the widget's last
 #' payload, so that it shows what they changed.
 #'
-#' Printing an htmlwidget makes a `Widget`; [as_widget()] keeps a handle on
+#' Printing an htmlwidget makes a `Widget`; [live_widget()] keeps a handle on
 #' it.
 #'
 #' @section Input types:

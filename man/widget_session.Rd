@@ -19,7 +19,7 @@ server of a Shiny app: \code{leaflet::leafletProxy()}, \code{DT::dataTableProxy(
 \code{plotly::plotlyProxy()}. \code{widget_session()} gives them a session that
 drives a \link{Widget} in notebooks instead, so that they work as they are:
 
-\if{html}{\out{<div class="sourceCode r">}}\preformatted{m <- as_widget(leaflet::leaflet() |> leaflet::addTiles())
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{m <- live_widget(leaflet::leaflet() |> leaflet::addTiles())
 m
 
 leaflet::leafletProxy("map", session = widget_session(m)) |>

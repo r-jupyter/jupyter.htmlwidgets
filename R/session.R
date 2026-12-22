@@ -7,7 +7,7 @@
 #' drives a [Widget] in notebooks instead, so that they work as they are:
 #'
 #' ```r
-#' m <- as_widget(leaflet::leaflet() |> leaflet::addTiles())
+#' m <- live_widget(leaflet::leaflet() |> leaflet::addTiles())
 #' m
 #'
 #' leaflet::leafletProxy("map", session = widget_session(m)) |>
