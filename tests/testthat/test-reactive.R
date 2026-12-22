@@ -122,3 +122,41 @@ test_that("proxies in observers send their calls after the input", {
   expect_length(customs, 1L)
   expect_identical(customs[[1]]$message$calls[[1]]$method, "setView")
 })
+
+test_that("observers read what the handler for an input's type made", {
+  skip_if_not_installed("shiny")
+  calls <- 0L
+  shiny::registerInputHandler("test.reactive", force = TRUE, function(x, ...) {
+    calls <<- calls + 1L
+    if (identical(x, "fails")) {
+      stop("boom")
+    }
+    paste("made of", x)
+  })
+  withr::defer(shiny::removeInputHandler("test.reactive"))
+  kernel <- local_live_kernel()
+  widget <- as_widget(fake_htmlwidget())
+  withr::defer(widget$close())
+  hera::display(widget)
+  comm <- open_view(kernel, widget$id)
+
+  seen <- list()
+  observer <- shiny::observe({
+    seen <<- c(seen, list(widget$inputs$x))
+  })
+  withr::defer(observer$destroy())
+  flush_run()
+
+  send_input(kernel, comm, widget, "x:test.reactive", "a")
+  expect_identical(seen, list(NULL, "made of a"))
+  # The same value again is skipped, before the handler.
+  send_input(kernel, comm, widget, "x:test.reactive", "a")
+  expect_identical(calls, 1L)
+  expect_length(seen, 2L)
+  # An input that is ignored, as its handler failed, runs no observer.
+  expect_warning(
+    send_input(kernel, comm, widget, "x:test.reactive", "fails"),
+    "x:test.reactive"
+  )
+  expect_length(seen, 2L)
+})

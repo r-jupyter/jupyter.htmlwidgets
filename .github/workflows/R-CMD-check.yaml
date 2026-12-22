@@ -3,6 +3,9 @@ on:
   push:
     branches: [main]
   pull_request:
+  # Every week, with macOS.
+  schedule:
+    - cron: '47 5 * * 1'
   workflow_dispatch:
 
 name: R-CMD-check
@@ -24,10 +27,10 @@ jobs:
           - {os: windows-latest, r: 'release'}
           - {os: ubuntu-latest, r: 'release'}
           # The oldest R that DESCRIPTION accepts: change both together.
-          - {os: ubuntu-latest, r: '4.5.0'}
+          - {os: ubuntu-latest, r: '4.6.0'}
         # macOS runners are scarce, and the package is checked on macOS
-        # locally: macOS runs on main and on demand, not on pull requests.
-        exclude: ${{ github.event_name == 'pull_request' && fromJSON('[{"config":{"os":"macos-latest","r":"release"}}]') || fromJSON('[]') }}
+        # locally: macOS runs every week and on demand only.
+        exclude: ${{ !contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name) && fromJSON('[{"config":{"os":"macos-latest","r":"release"}}]') || fromJSON('[]') }}
 
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}

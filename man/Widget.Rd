@@ -156,7 +156,9 @@ otherwise before.}
 \subsection{\code{Widget$handle_input()}}{
   Handle an input from a view: keep its value, and call
 its callbacks. An input with the value it had is skipped, unless
-its priority is \code{"event"}, as in Shiny.
+its priority is \code{"event"}, as in Shiny. The value of an input with
+a type, after \code{:} in its name, is made by the handler for the type:
+see \code{\link[=on_input]{on_input()}}.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
     \preformatted{Widget$handle_input(name, value, view, priority = NULL)}
@@ -217,7 +219,8 @@ the other views still get theirs.
       \item{\code{method}}{A function, called with the \link{WidgetView} and \code{...}, or
 the name of a method of the widget's \code{view_class}, called with
 \code{...}.}
-      \item{\code{...}}{Arguments for \code{method}.}
+      \item{\code{...}}{<\code{\link[rlang:dyn-dots]{dynamic-dots}}> Arguments
+for \code{method}.}
     }
     \if{html}{\out{</div>}}
   }

@@ -18,11 +18,10 @@ which renders them. It moved here from the extension's repository
 - `R/display.R`: `mime_bundle()` methods: the live output, or text that
   says what is missing.
 - `R/api.R`: `as_widget()`, `on_input()`, `update_widget()`.
+- `R/inputs.R`: the types of inputs, and their handlers, Shiny's or ours.
+- `R/reactive.R`: inputs in Shiny's reactivity, and `reactive_widget()`.
 - `R/session.R`: `widget_session()`, the Shiny-like session that the
   proxies of widget packages use, and its flushes.
-- `R/http.R`: the loopback HTTP server of the first design, no longer
-  used. Kept for reference until the redesign retires it
-  (r-jupyter/roadmap#14, step 6).
 
 ## Build and check
 
@@ -55,7 +54,8 @@ checks it.
   live in a registry until they are closed, and their ids don't use R's
   random numbers, which notebooks seed.
 - The kernel parses comm messages with `jsonlite::fromJSON()`, which
-  simplifies: an array of objects arrives as a data frame.
+  simplifies: an array of objects arrives as a data frame. Shiny's input
+  handlers expect unsimplified lists: `json_unsimplify()`.
 - It registers `mime_bundle()` and `mime_types()` methods for `Widget`
   and `htmlwidget` on hera's generics.
 - Custom messages are sent as Shiny sends them: its `toJSON()` settings,
@@ -65,5 +65,5 @@ checks it.
   input's callbacks, which run between cells.
 - Tests play the frontend with `hera::local_mock_kernel()`.
 - It must load outside a kernel.
-- `R (>= 4.5.0)` in DESCRIPTION and the oldest R in
+- `R (>= 4.6.0)` in DESCRIPTION and the oldest R in
   `.github/workflows/R-CMD-check.yaml` change together.

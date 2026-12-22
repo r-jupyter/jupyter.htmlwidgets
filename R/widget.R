@@ -116,6 +116,7 @@ Widget <- R6::R6Class(
       private$callbacks_ <- new.env(parent = emptyenv())
       private$inputs_ <- new.env(parent = emptyenv())
       private$signals_ <- new.env(parent = emptyenv())
+      private$sent_ <- new.env(parent = emptyenv())
       private$set_htmlwidget(htmlwidget)
       the$widgets[[private$id_]] <- self
       # Flushes run observers that read the widget's inputs, after cells.
@@ -154,23 +155,40 @@ Widget <- R6::R6Class(
 
     #' @description Handle an input from a view: keep its value, and call
     #'   its callbacks. An input with the value it had is skipped, unless
-    #'   its priority is `"event"`, as in Shiny.
+    #'   its priority is `"event"`, as in Shiny. The value of an input with
+    #'   a type, after `:` in its name, is made by the handler for the type:
+    #'   see [on_input()].
     #'
     #' @param name Name of the input, as the htmlwidget set it.
     #' @param value Its value.
     #' @param view The [WidgetView] it comes from.
     #' @param priority `"event"`, or `NULL`.
     handle_input = function(name, value, view, priority = NULL) {
+      full_name <- name
       name <- input_name(name, private$element_id_)
       event <- identical(priority, "event")
 
-      if (
-        !event &&
-          exists(name, envir = private$inputs_, inherits = FALSE) &&
-          identical(private$inputs_[[name]], value)
-      ) {
+      # What the widget sent is compared, not what a handler made of it.
+      sent <- list(type = input_type(full_name), value = value)
+      if (!event && identical(private$sent_[[name]], sent)) {
         return(invisible(self))
       }
+      private$sent_[[name]] <- sent
+
+      converted <- tryCatch(
+        list(value = input_convert(full_name, value, self)),
+        error = function(e) {
+          cli::cli_warn(
+            "The input handler for {.val {full_name}} failed: the input is ignored.",
+            parent = e
+          )
+          NULL
+        }
+      )
+      if (is.null(converted)) {
+        return(invisible(self))
+      }
+      value <- converted$value
       private$inputs_[[name]] <- value
       input_invalidate(private$signals_, name)
 
@@ -216,7 +234,8 @@ Widget <- R6::R6Class(
     #' @param method A function, called with the [WidgetView] and `...`, or
     #'   the name of a method of the widget's `view_class`, called with
     #'   `...`.
-    #' @param ... Arguments for `method`.
+    #' @param ... <[`dynamic-dots`][rlang::dyn-dots]> Arguments
+    #'   for `method`.
     broadcast = function(method, ...) {
       call <- view_call(method, ..., view_class = self$view_class)
       for (view in self$views) {
@@ -423,6 +442,7 @@ Widget <- R6::R6Class(
     callbacks_ = NULL,
     inputs_ = NULL,
     signals_ = NULL,
+    sent_ = NULL,
     log_ = list(),
     dependencies_ = list(),
     on_close_ = list(),
@@ -461,7 +481,7 @@ Widget <- R6::R6Class(
 # A call for each view, from broadcast()'s method: a function of the view,
 # or the name of a method of WidgetView. An error for one view is a warning.
 view_call <- function(method, ..., view_class = WidgetView) {
-  args <- list(...)
+  args <- rlang::list2(...)
   if (is.character(method) && length(method) == 1L) {
     name <- method
     if (!r6_has_method(view_class, name)) {

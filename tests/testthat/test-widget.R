@@ -160,7 +160,7 @@ test_that("inputs reach callbacks, without the element id or the type", {
   expect_length(received, 2L)
 
   # With its type, as DT's.
-  input(paste0(element_id, "_cell_clicked:DT.cellInfo"), list(row = 1))
+  input(paste0(element_id, "_cell_clicked:DT.cellInfo"), list(list(row = 1)))
   expect_identical(clicks, 1L)
 
   # Without the element id, as plotly's, and an event every time.
@@ -266,6 +266,13 @@ test_that("broadcast() calls a function or a method for each view", {
     vapply(sent_data(kernel, second), function(d) d$method, ""),
     "render"
   )
+})
+
+test_that("view_call() splices its arguments", {
+  got <- NULL
+  call <- view_call(function(view, ...) got <<- list(...), !!!list(1, b = 2))
+  call(NULL)
+  expect_identical(got, list(1, b = 2))
 })
 
 test_that("broadcast() warns for a view that fails, and goes on", {
