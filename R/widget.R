@@ -211,7 +211,8 @@ Widget <- R6::R6Class(
     #' @param method A function, called with the [WidgetView] and `...`, or
     #'   the name of a method of the widget's `view_class`, called with
     #'   `...`.
-    #' @param ... Arguments for `method`.
+    #' @param ... <[`dynamic-dots`][rlang::dyn-dots]> Arguments
+    #'   for `method`.
     broadcast = function(method, ...) {
       call <- view_call(method, ..., view_class = self$view_class)
       for (view in self$views) {
@@ -448,7 +449,7 @@ Widget <- R6::R6Class(
 # A call for each view, from broadcast()'s method: a function of the view,
 # or the name of a method of WidgetView. An error for one view is a warning.
 view_call <- function(method, ..., view_class = WidgetView) {
-  args <- list(...)
+  args <- rlang::list2(...)
   if (is.character(method) && length(method) == 1L) {
     name <- method
     if (!r6_has_method(view_class, name)) {
