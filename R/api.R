@@ -10,7 +10,7 @@
 #'
 #' * `$on()` calls a function when the htmlwidget sets an input, as it does
 #'   in Shiny: leaflet sets `bounds`, `zoom` and `click`, DT
-#'   `rows_selected`.
+#'   `rows_selected`, reactable `selected`.
 #' * `$inputs` has the last value of each input.
 #' * `$update()` gives the widget a new htmlwidget, which all its views
 #'   render.
