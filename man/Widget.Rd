@@ -216,7 +216,8 @@ the other views still get theirs.
       \item{\code{method}}{A function, called with the \link{WidgetView} and \code{...}, or
 the name of a method of the widget's \code{view_class}, called with
 \code{...}.}
-      \item{\code{...}}{Arguments for \code{method}.}
+      \item{\code{...}}{<\code{\link[rlang:dyn-dots]{dynamic-dots}}> Arguments
+for \code{method}.}
     }
     \if{html}{\out{</div>}}
   }

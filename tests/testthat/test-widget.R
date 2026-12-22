@@ -268,6 +268,13 @@ test_that("broadcast() calls a function or a method for each view", {
   )
 })
 
+test_that("view_call() splices its arguments", {
+  got <- NULL
+  call <- view_call(function(view, ...) got <<- list(...), !!!list(1, b = 2))
+  call(NULL)
+  expect_identical(got, list(1, b = 2))
+})
+
 test_that("broadcast() warns for a view that fails, and goes on", {
   kernel <- local_live_kernel()
   widget <- as_widget(fake_htmlwidget())
