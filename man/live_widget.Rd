@@ -22,7 +22,7 @@ The handle listens to the htmlwidget, and drives it:
 \itemize{
 \item \verb{$on()} calls a function when the htmlwidget sets an input, as it does
 in Shiny: leaflet sets \code{bounds}, \code{zoom} and \code{click}, DT
-\code{rows_selected}.
+\code{rows_selected}, reactable \code{selected}.
 \item \verb{$inputs} has the last value of each input.
 \item \verb{$update()} gives the widget a new htmlwidget, which all its views
 render.

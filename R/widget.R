@@ -527,11 +527,15 @@ r6_has_method <- function(generator, name) {
 
 # An input's name, without the element id that widgets put in front of it,
 # and without its type, after ":", as in DT's "<id>_cell_clicked:DT.cellInfo".
+# reactable puts "__reactable__" between the two, as in
+# "<id>__reactable__selected".
 input_name <- function(name, element_id) {
   name <- sub(":.*$", "", name)
-  prefix <- paste0(element_id, "_")
-  if (startsWith(name, prefix)) {
-    name <- substring(name, nchar(prefix) + 1L)
+  for (separator in c("__reactable__", "_")) {
+    prefix <- paste0(element_id, separator)
+    if (startsWith(name, prefix)) {
+      return(substring(name, nchar(prefix) + 1L))
+    }
   }
   name
 }

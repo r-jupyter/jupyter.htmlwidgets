@@ -169,6 +169,15 @@ test_that("inputs reach callbacks, without the element id or the type", {
   expect_identical(events, 2L)
 })
 
+test_that("input_name() is the input's own name", {
+  expect_identical(input_name("map_bounds", "map"), "bounds")
+  expect_identical(input_name("t_cell_edit:DT.cellInfo", "t"), "cell_edit")
+  expect_identical(input_name("rt__reactable__selected", "rt"), "selected")
+  # Without the element id, or with another's.
+  expect_identical(input_name("plotly_click-A", "plot"), "plotly_click-A")
+  expect_identical(input_name("other_bounds", "map"), "other_bounds")
+})
+
 test_that("$on() replaces the input's callback, unless add = TRUE", {
   kernel <- local_live_kernel()
   widget <- live_widget(fake_htmlwidget())
