@@ -7,7 +7,7 @@
 #' drives a [Widget] in notebooks instead, so that they work as they are:
 #'
 #' ```r
-#' m <- as_widget(leaflet::leaflet() |> leaflet::addTiles())
+#' m <- live_widget(leaflet::leaflet() |> leaflet::addTiles())
 #' m
 #'
 #' leaflet::leafletProxy("map", session = widget_session(m)) |>
@@ -21,7 +21,7 @@
 #' Proxies send their calls when Shiny flushes, unless they are made with
 #' `deferUntilFlush = FALSE`. A widget's session flushes after each
 #' top-level expression of a cell, and after the callbacks of an input
-#' (see [on_input()]): the calls of a loop in a cell are sent when it ends.
+#' (see [Widget]): the calls of a loop in a cell are sent when it ends.
 #'
 #' @param widget A [Widget].
 #'

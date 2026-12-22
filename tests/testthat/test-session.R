@@ -1,7 +1,7 @@
 # Proxies of widget packages, through a widget's session, as in notebooks.
 
-live_widget <- function(htmlwidget, kernel) {
-  widget <- as_widget(htmlwidget)
+open_live_widget <- function(htmlwidget, kernel) {
+  widget <- live_widget(htmlwidget)
   hera::display(widget)
   comm <- open_view(kernel, widget$id)
   list(widget = widget, comm = comm)
@@ -13,7 +13,7 @@ customs <- function(kernel, comm) {
 }
 
 test_that("a session names the widget's element, whatever the id", {
-  widget <- as_widget(fake_htmlwidget())
+  widget <- live_widget(fake_htmlwidget())
   withr::defer(widget$close())
   session <- widget_session(widget)
 
@@ -28,7 +28,7 @@ test_that("leafletProxy() calls wait for the flush, then reach all views", {
   skip_if_not_installed("leaflet")
   skip_if_not_installed("shiny")
   kernel <- local_live_kernel()
-  live <- live_widget(leaflet::leaflet(), kernel)
+  live <- open_live_widget(leaflet::leaflet(), kernel)
   withr::defer(live$widget$close())
   other <- open_view(kernel, live$widget$id)
 
@@ -57,7 +57,7 @@ test_that("calls are sent as Shiny sends them: NULL is null", {
   skip_if_not_installed("leaflet")
   skip_if_not_installed("shiny")
   kernel <- local_live_kernel()
-  live <- live_widget(leaflet::leaflet(), kernel)
+  live <- open_live_widget(leaflet::leaflet(), kernel)
   withr::defer(live$widget$close())
 
   proxy <- leaflet::leafletProxy(
@@ -82,7 +82,7 @@ test_that("dependencies of calls are sent as the manifest, and served", {
   skip_if_not_installed("leaflet")
   skip_if_not_installed("shiny")
   kernel <- local_live_kernel()
-  live <- live_widget(leaflet::leaflet(), kernel)
+  live <- open_live_widget(leaflet::leaflet(), kernel)
   withr::defer(live$widget$close())
 
   proxy <- leaflet::leafletProxy(
@@ -124,7 +124,7 @@ test_that("dependencies of calls are sent as the manifest, and served", {
 test_that("dataTableProxy() calls reach the table", {
   skip_if_not_installed("DT")
   kernel <- local_live_kernel()
-  live <- live_widget(DT::datatable(head(iris)), kernel)
+  live <- open_live_widget(DT::datatable(head(iris)), kernel)
   withr::defer(live$widget$close())
 
   proxy <- DT::dataTableProxy("table", session = widget_session(live$widget))
@@ -145,7 +145,7 @@ test_that("dataTableProxy() calls reach the table", {
 test_that("plotlyProxy() calls reach the plot", {
   skip_if_not_installed("plotly")
   kernel <- local_live_kernel()
-  live <- live_widget(
+  live <- open_live_widget(
     plotly::plot_ly(x = 1:3, y = 1:3, type = "scatter", mode = "markers"),
     kernel
   )
@@ -165,11 +165,11 @@ test_that("proxies called from input callbacks are flushed after them", {
   skip_if_not_installed("leaflet")
   skip_if_not_installed("shiny")
   kernel <- local_live_kernel()
-  live <- live_widget(leaflet::leaflet(), kernel)
+  live <- open_live_widget(leaflet::leaflet(), kernel)
   withr::defer(live$widget$close())
   session <- widget_session(live$widget)
 
-  on_input(live$widget, "click", function(value) {
+  live$widget$on("click", function(value) {
     leaflet::setView(
       leaflet::leafletProxy("map", session = session),
       lng = value$lng,
@@ -192,7 +192,7 @@ test_that("proxies called from input callbacks are flushed after them", {
 })
 
 test_that("a session ends when its widget is closed", {
-  widget <- as_widget(fake_htmlwidget())
+  widget <- live_widget(fake_htmlwidget())
   session <- widget_session(widget)
 
   ended <- 0L
@@ -205,7 +205,7 @@ test_that("a session ends when its widget is closed", {
 })
 
 test_that("onFlushed() callbacks run once, or at every flush", {
-  widget <- as_widget(fake_htmlwidget())
+  widget <- live_widget(fake_htmlwidget())
   withr::defer(widget$close())
   session <- widget_session(widget)
 
@@ -229,7 +229,7 @@ test_that("onFlushed() callbacks run once, or at every flush", {
 test_that("proxies show as a line in notebooks", {
   skip_if_not_installed("leaflet")
   skip_if_not_installed("shiny")
-  widget <- as_widget(leaflet::leaflet())
+  widget <- live_widget(leaflet::leaflet())
   withr::defer(widget$close())
 
   proxy <- leaflet::leafletProxy("map", session = widget_session(widget))
@@ -241,7 +241,7 @@ test_that("proxies show as a line in notebooks", {
 })
 
 test_that("onFlushed() callbacks stop when the widget is closed", {
-  widget <- as_widget(fake_htmlwidget())
+  widget <- live_widget(fake_htmlwidget())
   session <- widget_session(widget)
 
   every <- 0L
@@ -263,7 +263,7 @@ test_that("onFlushed() callbacks stop when the widget is closed", {
 })
 
 test_that("one-shot onFlushed() callbacks don't pile up on the widget", {
-  widget <- as_widget(fake_htmlwidget())
+  widget <- live_widget(fake_htmlwidget())
   withr::defer(widget$close())
   session <- widget_session(widget)
 
@@ -275,7 +275,7 @@ test_that("one-shot onFlushed() callbacks don't pile up on the widget", {
 })
 
 test_that("a flush runs each callback once", {
-  widget <- as_widget(fake_htmlwidget())
+  widget <- live_widget(fake_htmlwidget())
   withr::defer(widget$close())
   session <- widget_session(widget)
 
@@ -297,14 +297,14 @@ test_that("a flush runs each callback once", {
 
 test_that("proxies keep their target when the widget is replaced", {
   kernel <- local_live_kernel()
-  live <- live_widget(fake_htmlwidget(), kernel)
+  live <- open_live_widget(fake_htmlwidget(), kernel)
   withr::defer(live$widget$close())
   id <- live$widget$element_id
   session <- widget_session(live$widget)
 
   replacement <- fake_htmlwidget(list(value = 2))
   replacement$elementId <- "another"
-  update_widget(live$widget, replacement)
+  live$widget$update(replacement)
   expect_identical(live$widget$element_id, id)
   expect_identical(session$ns("map"), id)
   expect_identical(live$widget$htmlwidget$elementId, id)
@@ -312,7 +312,7 @@ test_that("proxies keep their target when the widget is replaced", {
 
 test_that("views send custom messages as the widget does", {
   kernel <- local_live_kernel()
-  live <- live_widget(fake_htmlwidget(), kernel)
+  live <- open_live_widget(fake_htmlwidget(), kernel)
   withr::defer(live$widget$close())
   message <- list(data = data.frame(a = 1:2, b = c("x", "y")), none = NULL)
 

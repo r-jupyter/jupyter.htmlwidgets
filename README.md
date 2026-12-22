@@ -47,17 +47,21 @@ leaflet() |>
   setView(lng = 3.8767, lat = 43.6108, zoom = 12)
 ```
 
-`as_widget()` keeps a handle on a widget, to listen to the inputs it
+`live_widget()` keeps a handle on a widget, to listen to the inputs it
 sets, as it would in Shiny, and to give it a new htmlwidget:
 
 ``` r
-m <- as_widget(leaflet() |> addTiles())
+m <- live_widget(leaflet() |> addTiles())
 m
 
-on_input(m, "bounds", function(value) str(value))
+m$on("bounds", function(value) str(value))
 m$inputs$zoom
-update_widget(m, leaflet() |> addTiles() |> setView(2.35, 48.85, 5))
+m$update(leaflet() |> addTiles() |> setView(2.35, 48.85, 5))
 ```
+
+An input has one callback: running the cell again, or `$on()` with another
+function, replaces it. `add = TRUE` keeps both, and `m$on("bounds", NULL)`
+stops listening.
 
 The proxies of widget packages drive a widget as in Shiny, through
 `widget_session()`:

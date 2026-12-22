@@ -14,9 +14,19 @@ all its views, and sends custom messages to all of them. A view that
 opens later receives the custom messages sent since the widget's last
 payload, so that it shows what they changed.
 
-Printing an htmlwidget makes a \code{Widget}; \code{\link[=as_widget]{as_widget()}} keeps a handle on
+Printing an htmlwidget makes a \code{Widget}; \code{\link[=live_widget]{live_widget()}} keeps a handle on
 it.
 }
+\section{Input types}{
+
+Widgets may give an input a type, as DT does for \code{cells_selected}. As in
+Shiny, the handler registered for the type with
+\code{shiny::registerInputHandler()} makes the input's value: a matrix for
+\code{cells_selected}. This needs the shiny package. DT's \code{cell_edit} is a data
+frame, as in Shiny, without it too. An input whose type has no handler
+keeps the value that the widget sent.
+}
+
 \section{Extending}{
 
 Both classes are meant to be extended. A subclass of \code{WidgetView} adds
@@ -126,10 +136,12 @@ dependencies it lists, read-only. For the views.}
 \if{html}{\out{<a id="method-Widget-on"></a>}}
 \if{latex}{\out{\hypertarget{method-Widget-on}{}}}
 \subsection{\code{Widget$on()}}{
-  Register a callback for an input.
+  Call a function when the htmlwidget sets an input. It
+replaces the input's callback, so that running a cell again doesn't
+call it twice.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
-    \preformatted{Widget$on(name, callback = NULL, add = TRUE, after = TRUE)}
+    \preformatted{Widget$on(name, callback = NULL, add = FALSE, after = TRUE)}
     \if{html}{\out{</div>}}
   }
   \subsection{Arguments}{
@@ -141,9 +153,9 @@ leaflet's \verb{<id>_bounds}, \code{"bounds"}.}
 \code{value}, the input's value, and \code{view}, the \link{WidgetView} it comes
 from. \code{NULL} removes the input's callbacks.}
       \item{\code{add}}{If \code{TRUE}, the callback is added to the input's callbacks,
-otherwise it replaces them.}
-      \item{\code{after}}{If \code{TRUE}, the callback is added after the others,
-otherwise before.}
+instead of replacing them.}
+      \item{\code{after}}{With \code{add = TRUE}, whether the callback is called after
+the others, or before.}
     }
     \if{html}{\out{</div>}}
   }
@@ -157,7 +169,7 @@ otherwise before.}
 its callbacks. An input with the value it had is skipped, unless
 its priority is \code{"event"}, as in Shiny. The value of an input with
 a type, after \code{:} in its name, is made by the handler for the type:
-see \code{\link[=on_input]{on_input()}}.
+see the section on input types.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
     \preformatted{Widget$handle_input(name, value, view, priority = NULL)}

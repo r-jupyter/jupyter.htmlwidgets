@@ -4,7 +4,7 @@ sent_data <- function(kernel, comm) {
 
 test_that("a page opens a view, and R sends it render", {
   kernel <- local_live_kernel()
-  widget <- as_widget(fake_htmlwidget())
+  widget <- live_widget(fake_htmlwidget())
   withr::defer(widget$close())
   hera::display(widget)
 
@@ -53,7 +53,7 @@ test_that("a page asking for an unknown widget is told so", {
 
 test_that("a page that speaks another version is told which R speaks", {
   kernel <- local_live_kernel()
-  widget <- as_widget(fake_htmlwidget())
+  widget <- live_widget(fake_htmlwidget())
   withr::defer(widget$close())
   hera::display(widget)
 
@@ -72,7 +72,7 @@ test_that("a page that speaks another version is told which R speaks", {
 
 test_that("files are sent as buffers, only those of the dependencies", {
   kernel <- local_live_kernel()
-  widget <- as_widget(fake_htmlwidget())
+  widget <- live_widget(fake_htmlwidget())
   withr::defer(widget$close())
   hera::display(widget)
   comm <- open_view(kernel, widget$id)
@@ -125,20 +125,20 @@ test_that("files are sent as buffers, only those of the dependencies", {
 
 test_that("inputs reach callbacks, without the element id or the type", {
   kernel <- local_live_kernel()
-  widget <- as_widget(fake_htmlwidget())
+  widget <- live_widget(fake_htmlwidget())
   withr::defer(widget$close())
   hera::display(widget)
   comm <- open_view(kernel, widget$id)
   element_id <- paste0("htmlwidget-", gsub("-", "", widget$id))
 
   received <- list()
-  on_input(widget, "bounds", function(value, view) {
+  widget$on("bounds", function(value, view) {
     received[[length(received) + 1L]] <<- list(value = value, view = view)
   })
   clicks <- 0L
-  on_input(widget, "cell_clicked", function(value) clicks <<- clicks + 1L)
+  widget$on("cell_clicked", function(value) clicks <<- clicks + 1L)
   events <- 0L
-  on_input(widget, "plotly_click-A", function() events <<- events + 1L)
+  widget$on("plotly_click-A", function() events <<- events + 1L)
 
   input <- function(name, value, priority = NULL) {
     kernel$frontend_send(
@@ -169,16 +169,57 @@ test_that("inputs reach callbacks, without the element id or the type", {
   expect_identical(events, 2L)
 })
 
+test_that("$on() replaces the input's callback, unless add = TRUE", {
+  kernel <- local_live_kernel()
+  widget <- live_widget(fake_htmlwidget())
+  withr::defer(widget$close())
+  hera::display(widget)
+  comm <- open_view(kernel, widget$id)
+  zoom <- function(value) {
+    called <<- character()
+    kernel$frontend_send(
+      comm,
+      list(method = "input", name = "zoom", value = value)
+    )
+    called
+  }
+  called <- character()
+  log <- function(what) function() called <<- c(called, what)
+  widget$on("bounds", log("bounds"))
+
+  # As a cell that runs again.
+  for (i in 1:3) {
+    widget$on("zoom", log("first"))
+  }
+  expect_identical(zoom(1), "first")
+
+  widget$on("zoom", log("second"))
+  expect_identical(zoom(2), "second")
+
+  widget$on("zoom", log("third"), add = TRUE)
+  expect_identical(zoom(3), c("second", "third"))
+
+  widget$on("zoom", NULL)
+  expect_identical(zoom(4), character())
+
+  # Other inputs keep theirs.
+  kernel$frontend_send(
+    comm,
+    list(method = "input", name = "bounds", value = 1)
+  )
+  expect_identical(called, "bounds")
+})
+
 test_that("an error in a callback is a warning, and others still run", {
   kernel <- local_live_kernel()
-  widget <- as_widget(fake_htmlwidget())
+  widget <- live_widget(fake_htmlwidget())
   withr::defer(widget$close())
   hera::display(widget)
   comm <- open_view(kernel, widget$id)
 
   ran <- FALSE
-  on_input(widget, "zoom", function(value) stop("boom"))
-  on_input(widget, "zoom", function(value) ran <<- TRUE)
+  widget$on("zoom", function(value) stop("boom"))
+  widget$on("zoom", function(value) ran <<- TRUE, add = TRUE)
 
   expect_warning(
     kernel$frontend_send(
@@ -192,7 +233,7 @@ test_that("an error in a callback is a warning, and others still run", {
 
 test_that("custom messages go to all views, and new views replay them", {
   kernel <- local_live_kernel()
-  widget <- as_widget(fake_htmlwidget())
+  widget <- live_widget(fake_htmlwidget())
   withr::defer(widget$close())
   hera::display(widget)
 
@@ -219,7 +260,7 @@ test_that("custom messages go to all views, and new views replay them", {
 
 test_that("a message can be computed for each open view", {
   kernel <- local_live_kernel()
-  widget <- as_widget(fake_htmlwidget())
+  widget <- live_widget(fake_htmlwidget())
   withr::defer(widget$close())
   hera::display(widget)
 
@@ -242,7 +283,7 @@ test_that("a message can be computed for each open view", {
 
 test_that("broadcast() calls a function or a method for each view", {
   kernel <- local_live_kernel()
-  widget <- as_widget(fake_htmlwidget())
+  widget <- live_widget(fake_htmlwidget())
   withr::defer(widget$close())
   hera::display(widget)
   first <- open_view(kernel, widget$id)
@@ -277,7 +318,7 @@ test_that("view_call() splices its arguments", {
 
 test_that("broadcast() warns for a view that fails, and goes on", {
   kernel <- local_live_kernel()
-  widget <- as_widget(fake_htmlwidget())
+  widget <- live_widget(fake_htmlwidget())
   withr::defer(widget$close())
   hera::display(widget)
   first <- open_view(kernel, widget$id)
@@ -299,15 +340,15 @@ test_that("broadcast() warns for a view that fails, and goes on", {
   expect_error(widget$broadcast(1), "must be a function")
 })
 
-test_that("update_widget() renders all views again, and forgets the log", {
+test_that("$update() renders all views again, and forgets the log", {
   kernel <- local_live_kernel()
-  widget <- as_widget(fake_htmlwidget(list(value = 1)))
+  widget <- live_widget(fake_htmlwidget(list(value = 1)))
   withr::defer(widget$close())
   hera::display(widget)
   comm <- open_view(kernel, widget$id)
   widget$send("fake-calls", list(zoom = 5))
 
-  update_widget(widget, fake_htmlwidget(list(value = 2)))
+  widget$update(fake_htmlwidget(list(value = 2)))
 
   sent <- sent_data(kernel, comm)
   expect_identical(
@@ -328,7 +369,7 @@ test_that("update_widget() renders all views again, and forgets the log", {
 
 test_that("closing a page's comm forgets its view", {
   kernel <- local_live_kernel()
-  widget <- as_widget(fake_htmlwidget())
+  widget <- live_widget(fake_htmlwidget())
   withr::defer(widget$close())
   hera::display(widget)
 
@@ -346,7 +387,7 @@ test_that("closing a page's comm forgets its view", {
 
 test_that("closing a widget closes its views, and forgets it", {
   kernel <- local_live_kernel()
-  widget <- as_widget(fake_htmlwidget())
+  widget <- live_widget(fake_htmlwidget())
   hera::display(widget)
   comm <- open_view(kernel, widget$id)
 
@@ -362,14 +403,13 @@ test_that("closing a widget closes its views, and forgets it", {
   )
 })
 
-test_that("as_widget() and friends check their arguments", {
-  widget <- as_widget(fake_htmlwidget())
+test_that("live_widget() and friends check their arguments", {
+  widget <- live_widget(fake_htmlwidget())
   withr::defer(widget$close())
-  expect_identical(as_widget(widget), widget)
+  expect_identical(live_widget(widget), widget)
   expect_snapshot(error = TRUE, {
-    as_widget(1)
-    on_input(1, "x", identity)
-    update_widget(widget, 1)
+    live_widget(1)
+    widget$update(1)
   })
 })
 

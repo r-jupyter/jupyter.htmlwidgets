@@ -19,7 +19,7 @@ server of a Shiny app: \code{leaflet::leafletProxy()}, \code{DT::dataTableProxy(
 \code{plotly::plotlyProxy()}. \code{widget_session()} gives them a session that
 drives a \link{Widget} in notebooks instead, so that they work as they are:
 
-\if{html}{\out{<div class="sourceCode r">}}\preformatted{m <- as_widget(leaflet::leaflet() |> leaflet::addTiles())
+\if{html}{\out{<div class="sourceCode r">}}\preformatted{m <- live_widget(leaflet::leaflet() |> leaflet::addTiles())
 m
 
 leaflet::leafletProxy("map", session = widget_session(m)) |>
@@ -33,7 +33,7 @@ whatever the proxy's id is.
 Proxies send their calls when Shiny flushes, unless they are made with
 \code{deferUntilFlush = FALSE}. A widget's session flushes after each
 top-level expression of a cell, and after the callbacks of an input
-(see \code{\link[=on_input]{on_input()}}): the calls of a loop in a cell are sent when it ends.
+(see \link{Widget}): the calls of a loop in a cell are sent when it ends.
 }
 \section{Public fields}{
   \if{html}{\out{<div class="r6-fields">}}
