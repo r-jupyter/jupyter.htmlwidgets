@@ -155,7 +155,9 @@ otherwise before.}
 \subsection{\code{Widget$handle_input()}}{
   Handle an input from a view: keep its value, and call
 its callbacks. An input with the value it had is skipped, unless
-its priority is \code{"event"}, as in Shiny.
+its priority is \code{"event"}, as in Shiny. The value of an input with
+a type, after \code{:} in its name, is made by the handler for the type:
+see \code{\link[=on_input]{on_input()}}.
   \subsection{Usage}{
     \if{html}{\out{<div class="r">}}
     \preformatted{Widget$handle_input(name, value, view, priority = NULL)}

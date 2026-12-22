@@ -160,7 +160,7 @@ test_that("inputs reach callbacks, without the element id or the type", {
   expect_length(received, 2L)
 
   # With its type, as DT's.
-  input(paste0(element_id, "_cell_clicked:DT.cellInfo"), list(row = 1))
+  input(paste0(element_id, "_cell_clicked:DT.cellInfo"), list(list(row = 1)))
   expect_identical(clicks, 1L)
 
   # Without the element id, as plotly's, and an event every time.

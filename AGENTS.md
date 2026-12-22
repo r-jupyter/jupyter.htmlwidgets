@@ -18,6 +18,7 @@ which renders them. It moved here from the extension's repository
 - `R/display.R`: `mime_bundle()` methods: the live output, or text that
   says what is missing.
 - `R/api.R`: `as_widget()`, `on_input()`, `update_widget()`.
+- `R/inputs.R`: the types of inputs, and their handlers, Shiny's or ours.
 - `R/session.R`: `widget_session()`, the Shiny-like session that the
   proxies of widget packages use, and its flushes.
 
@@ -52,7 +53,8 @@ checks it.
   live in a registry until they are closed, and their ids don't use R's
   random numbers, which notebooks seed.
 - The kernel parses comm messages with `jsonlite::fromJSON()`, which
-  simplifies: an array of objects arrives as a data frame.
+  simplifies: an array of objects arrives as a data frame. Shiny's input
+  handlers expect unsimplified lists: `json_unsimplify()`.
 - It registers `mime_bundle()` and `mime_types()` methods for `Widget`
   and `htmlwidget` on hera's generics.
 - Custom messages are sent as Shiny sends them: its `toJSON()` settings,
