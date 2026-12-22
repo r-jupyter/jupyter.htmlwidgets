@@ -27,7 +27,7 @@ jobs:
           - {os: windows-latest, r: 'release'}
           - {os: ubuntu-latest, r: 'release'}
           # The oldest R that DESCRIPTION accepts: change both together.
-          - {os: ubuntu-latest, r: '4.5.0'}
+          - {os: ubuntu-latest, r: '4.6.0'}
         # macOS runners are scarce, and the package is checked on macOS
         # locally: macOS runs every week and on demand only.
         exclude: ${{ !contains(fromJSON('["schedule", "workflow_dispatch"]'), github.event_name) && fromJSON('[{"config":{"os":"macos-latest","r":"release"}}]') || fromJSON('[]') }}

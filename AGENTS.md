@@ -65,5 +65,5 @@ checks it.
   input's callbacks, which run between cells.
 - Tests play the frontend with `hera::local_mock_kernel()`.
 - It must load outside a kernel.
-- `R (>= 4.5.0)` in DESCRIPTION and the oldest R in
+- `R (>= 4.6.0)` in DESCRIPTION and the oldest R in
   `.github/workflows/R-CMD-check.yaml` change together.
