@@ -115,6 +115,7 @@ Widget <- R6::R6Class(
       private$views_ <- new.env(parent = emptyenv())
       private$callbacks_ <- new.env(parent = emptyenv())
       private$inputs_ <- new.env(parent = emptyenv())
+      private$sent_ <- new.env(parent = emptyenv())
       private$set_htmlwidget(htmlwidget)
       the$widgets[[private$id_]] <- self
     },
@@ -151,23 +152,40 @@ Widget <- R6::R6Class(
 
     #' @description Handle an input from a view: keep its value, and call
     #'   its callbacks. An input with the value it had is skipped, unless
-    #'   its priority is `"event"`, as in Shiny.
+    #'   its priority is `"event"`, as in Shiny. The value of an input with
+    #'   a type, after `:` in its name, is made by the handler for the type:
+    #'   see [on_input()].
     #'
     #' @param name Name of the input, as the htmlwidget set it.
     #' @param value Its value.
     #' @param view The [WidgetView] it comes from.
     #' @param priority `"event"`, or `NULL`.
     handle_input = function(name, value, view, priority = NULL) {
+      full_name <- name
       name <- input_name(name, private$element_id_)
       event <- identical(priority, "event")
 
-      if (
-        !event &&
-          exists(name, envir = private$inputs_, inherits = FALSE) &&
-          identical(private$inputs_[[name]], value)
-      ) {
+      # What the widget sent is compared, not what a handler made of it.
+      sent <- list(type = input_type(full_name), value = value)
+      if (!event && identical(private$sent_[[name]], sent)) {
         return(invisible(self))
       }
+      private$sent_[[name]] <- sent
+
+      converted <- tryCatch(
+        list(value = input_convert(full_name, value, self)),
+        error = function(e) {
+          cli::cli_warn(
+            "The input handler for {.val {full_name}} failed: the input is ignored.",
+            parent = e
+          )
+          NULL
+        }
+      )
+      if (is.null(converted)) {
+        return(invisible(self))
+      }
+      value <- converted$value
       private$inputs_[[name]] <- value
 
       for (callback in private$callbacks_[[name]]) {
@@ -411,6 +429,7 @@ Widget <- R6::R6Class(
     views_ = NULL,
     callbacks_ = NULL,
     inputs_ = NULL,
+    sent_ = NULL,
     log_ = list(),
     dependencies_ = list(),
     on_close_ = list(),

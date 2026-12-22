@@ -46,6 +46,16 @@ does in Shiny: leaflet sets \code{bounds}, \code{zoom} and \code{click}, DT
 views render.
 }
 }
+\section{Input types}{
+
+Widgets may give an input a type, as DT does for \code{cells_selected}. As in
+Shiny, the handler registered for the type with
+\code{shiny::registerInputHandler()} makes the input's value: a matrix for
+\code{cells_selected}. This needs the shiny package. DT's \code{cell_edit} is a data
+frame, as in Shiny, without it too. An input whose type has no handler
+keeps the value that the widget sent.
+}
+
 \examples{
 if (requireNamespace("leaflet", quietly = TRUE)) {
   m <- as_widget(leaflet::addTiles(leaflet::leaflet()))

@@ -13,6 +13,14 @@
 #' * `update_widget()` gives the widget a new htmlwidget, which all its
 #'   views render.
 #'
+#' @section Input types:
+#' Widgets may give an input a type, as DT does for `cells_selected`. As in
+#' Shiny, the handler registered for the type with
+#' `shiny::registerInputHandler()` makes the input's value: a matrix for
+#' `cells_selected`. This needs the shiny package. DT's `cell_edit` is a data
+#' frame, as in Shiny, without it too. An input whose type has no handler
+#' keeps the value that the widget sent.
+#'
 #' @param x An htmlwidget, or a [Widget].
 #' @param widget A [Widget].
 #' @param name The name of the input, without the htmlwidget's element id:
