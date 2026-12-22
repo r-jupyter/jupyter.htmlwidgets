@@ -20,9 +20,6 @@ which renders them. It moved here from the extension's repository
 - `R/api.R`: `as_widget()`, `on_input()`, `update_widget()`.
 - `R/session.R`: `widget_session()`, the Shiny-like session that the
   proxies of widget packages use, and its flushes.
-- `R/http.R`: the loopback HTTP server of the first design, no longer
-  used. Kept for reference until the redesign retires it
-  (r-jupyter/roadmap#14, step 6).
 
 ## Build and check
 

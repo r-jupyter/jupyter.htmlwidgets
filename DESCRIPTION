@@ -23,7 +23,6 @@ Imports:
     digest,
     hera (>= 1.0.0),
     htmltools,
-    httpuv,
     jsonlite,
     R6,
     rlang
