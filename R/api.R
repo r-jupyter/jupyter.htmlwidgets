@@ -9,7 +9,8 @@
 #' * `on_input()` calls `callback` when the htmlwidget sets an input, as it
 #'   does in Shiny: leaflet sets `bounds`, `zoom` and `click`, DT
 #'   `rows_selected`. The widget keeps the last value of each input, in
-#'   `$inputs`.
+#'   `$inputs`. The callback replaces the one the input had, so that running
+#'   a cell again doesn't call it twice; `add = TRUE` keeps both.
 #' * `update_widget()` gives the widget a new htmlwidget, which all its
 #'   views render.
 #'
@@ -28,6 +29,9 @@
 #' @param callback A function with arguments among `value`, the input's
 #'   value, and `view`, the [WidgetView] it comes from. `NULL` removes the
 #'   input's callbacks.
+#' @param add If `FALSE`, the default, the callback replaces all the input's
+#'   callbacks, those of `widget$on()` included. If `TRUE`, it is called
+#'   after them.
 #' @param htmlwidget An htmlwidget.
 #'
 #' @returns
@@ -55,9 +59,9 @@ as_widget <- function(x) {
 
 #' @rdname as_widget
 #' @export
-on_input <- function(widget, name, callback) {
+on_input <- function(widget, name, callback, add = FALSE) {
   check_widget(widget)
-  widget$on(name, callback)
+  widget$on(name, callback, add = add)
 }
 
 #' @rdname as_widget

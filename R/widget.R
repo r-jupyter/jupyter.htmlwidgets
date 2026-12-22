@@ -128,7 +128,7 @@ Widget <- R6::R6Class(
     #'   `value`, the input's value, and `view`, the [WidgetView] it comes
     #'   from. `NULL` removes the input's callbacks.
     #' @param add If `TRUE`, the callback is added to the input's callbacks,
-    #'   otherwise it replaces them.
+    #'   otherwise it replaces them. [on_input()] replaces them by default.
     #' @param after If `TRUE`, the callback is added after the others,
     #'   otherwise before.
     on = function(name, callback = NULL, add = TRUE, after = TRUE) {

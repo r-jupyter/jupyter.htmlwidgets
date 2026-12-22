@@ -169,6 +169,47 @@ test_that("inputs reach callbacks, without the element id or the type", {
   expect_identical(events, 2L)
 })
 
+test_that("on_input() replaces the input's callback, unless add = TRUE", {
+  kernel <- local_live_kernel()
+  widget <- as_widget(fake_htmlwidget())
+  withr::defer(widget$close())
+  hera::display(widget)
+  comm <- open_view(kernel, widget$id)
+  zoom <- function(value) {
+    called <<- character()
+    kernel$frontend_send(
+      comm,
+      list(method = "input", name = "zoom", value = value)
+    )
+    called
+  }
+  called <- character()
+  log <- function(what) function() called <<- c(called, what)
+  on_input(widget, "bounds", log("bounds"))
+
+  # As a cell that runs again.
+  for (i in 1:3) {
+    on_input(widget, "zoom", log("first"))
+  }
+  expect_identical(zoom(1), "first")
+
+  on_input(widget, "zoom", log("second"))
+  expect_identical(zoom(2), "second")
+
+  on_input(widget, "zoom", log("third"), add = TRUE)
+  expect_identical(zoom(3), c("second", "third"))
+
+  on_input(widget, "zoom", NULL)
+  expect_identical(zoom(4), character())
+
+  # Other inputs keep theirs.
+  kernel$frontend_send(
+    comm,
+    list(method = "input", name = "bounds", value = 1)
+  )
+  expect_identical(called, "bounds")
+})
+
 test_that("an error in a callback is a warning, and others still run", {
   kernel <- local_live_kernel()
   widget <- as_widget(fake_htmlwidget())
@@ -178,7 +219,7 @@ test_that("an error in a callback is a warning, and others still run", {
 
   ran <- FALSE
   on_input(widget, "zoom", function(value) stop("boom"))
-  on_input(widget, "zoom", function(value) ran <<- TRUE)
+  on_input(widget, "zoom", function(value) ran <<- TRUE, add = TRUE)
 
   expect_warning(
     kernel$frontend_send(

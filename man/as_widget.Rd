@@ -8,7 +8,7 @@
 \usage{
 as_widget(x)
 
-on_input(widget, name, callback)
+on_input(widget, name, callback, add = FALSE)
 
 update_widget(widget, htmlwidget)
 }
@@ -23,6 +23,10 @@ update_widget(widget, htmlwidget)
 \item{callback}{A function with arguments among \code{value}, the input's
 value, and \code{view}, the \link{WidgetView} it comes from. \code{NULL} removes the
 input's callbacks.}
+
+\item{add}{If \code{FALSE}, the default, the callback replaces all the input's
+callbacks, those of \code{widget$on()} included. If \code{TRUE}, it is called
+after them.}
 
 \item{htmlwidget}{An htmlwidget.}
 }
@@ -41,7 +45,8 @@ same widget.
 \item \code{on_input()} calls \code{callback} when the htmlwidget sets an input, as it
 does in Shiny: leaflet sets \code{bounds}, \code{zoom} and \code{click}, DT
 \code{rows_selected}. The widget keeps the last value of each input, in
-\verb{$inputs}.
+\verb{$inputs}. The callback replaces the one the input had, so that running
+a cell again doesn't call it twice; \code{add = TRUE} keeps both.
 \item \code{update_widget()} gives the widget a new htmlwidget, which all its
 views render.
 }

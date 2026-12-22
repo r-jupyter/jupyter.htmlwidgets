@@ -141,7 +141,7 @@ leaflet's \verb{<id>_bounds}, \code{"bounds"}.}
 \code{value}, the input's value, and \code{view}, the \link{WidgetView} it comes
 from. \code{NULL} removes the input's callbacks.}
       \item{\code{add}}{If \code{TRUE}, the callback is added to the input's callbacks,
-otherwise it replaces them.}
+otherwise it replaces them. \code{\link[=on_input]{on_input()}} replaces them by default.}
       \item{\code{after}}{If \code{TRUE}, the callback is added after the others,
 otherwise before.}
     }
