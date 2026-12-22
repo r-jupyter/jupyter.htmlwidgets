@@ -63,7 +63,7 @@ test_that("the handler registered with Shiny makes a typed input's value", {
   })
   live <- local_input_widget()
   received <- NULL
-  on_input(live$widget, "x", function(value) received <<- c(received, value))
+  live$widget$on("x", function(value) received <<- c(received, value))
 
   live$input("x:test.type", list(1, 2))
   expect_identical(received, "converted")
@@ -87,7 +87,7 @@ test_that("a handler may give NULL", {
   local_input_handler("test.null", function(value, ...) NULL)
   live <- local_input_widget()
   ran <- FALSE
-  on_input(live$widget, "x", function(value) ran <<- is.null(value))
+  live$widget$on("x", function(value) ran <<- is.null(value))
 
   live$input("x:test.null", 1)
   expect_true(ran)
@@ -134,7 +134,7 @@ test_that("an input whose handler fails is ignored, with a warning", {
   local_input_handler("test.fails", function(value, ...) stop("boom"))
   live <- local_input_widget()
   ran <- FALSE
-  on_input(live$widget, "x", function() ran <<- TRUE)
+  live$widget$on("x", function() ran <<- TRUE)
 
   expect_warning(live$input("x:test.fails", 1), "x:test.fails")
   expect_false(ran)

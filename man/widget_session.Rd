@@ -33,7 +33,7 @@ whatever the proxy's id is.
 Proxies send their calls when Shiny flushes, unless they are made with
 \code{deferUntilFlush = FALSE}. A widget's session flushes after each
 top-level expression of a cell, and after the callbacks of an input
-(see \code{\link[=on_input]{on_input()}}): the calls of a loop in a cell are sent when it ends.
+(see \link{Widget}): the calls of a loop in a cell are sent when it ends.
 }
 \section{Public fields}{
   \if{html}{\out{<div class="r6-fields">}}

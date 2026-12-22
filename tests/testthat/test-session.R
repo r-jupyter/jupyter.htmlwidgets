@@ -169,7 +169,7 @@ test_that("proxies called from input callbacks are flushed after them", {
   withr::defer(live$widget$close())
   session <- widget_session(live$widget)
 
-  on_input(live$widget, "click", function(value) {
+  live$widget$on("click", function(value) {
     leaflet::setView(
       leaflet::leafletProxy("map", session = session),
       lng = value$lng,
@@ -304,7 +304,7 @@ test_that("proxies keep their target when the widget is replaced", {
 
   replacement <- fake_htmlwidget(list(value = 2))
   replacement$elementId <- "another"
-  update_widget(live$widget, replacement)
+  live$widget$update(replacement)
   expect_identical(live$widget$element_id, id)
   expect_identical(session$ns("map"), id)
   expect_identical(live$widget$htmlwidget$elementId, id)

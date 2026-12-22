@@ -54,14 +54,14 @@ sets, as it would in Shiny, and to give it a new htmlwidget:
 m <- as_widget(leaflet() |> addTiles())
 m
 
-on_input(m, "bounds", function(value) str(value))
+m$on("bounds", function(value) str(value))
 m$inputs$zoom
-update_widget(m, leaflet() |> addTiles() |> setView(2.35, 48.85, 5))
+m$update(leaflet() |> addTiles() |> setView(2.35, 48.85, 5))
 ```
 
-An input has one callback: running the cell again, or `on_input()` with
-another function, replaces it. `on_input(add = TRUE)` keeps both, and
-`on_input(m, "bounds", NULL)` stops listening.
+An input has one callback: running the cell again, or `$on()` with another
+function, replaces it. `add = TRUE` keeps both, and `m$on("bounds", NULL)`
+stops listening.
 
 The proxies of widget packages drive a widget as in Shiny, through
 `widget_session()`:

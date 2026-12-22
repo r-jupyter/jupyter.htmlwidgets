@@ -132,13 +132,13 @@ test_that("inputs reach callbacks, without the element id or the type", {
   element_id <- paste0("htmlwidget-", gsub("-", "", widget$id))
 
   received <- list()
-  on_input(widget, "bounds", function(value, view) {
+  widget$on("bounds", function(value, view) {
     received[[length(received) + 1L]] <<- list(value = value, view = view)
   })
   clicks <- 0L
-  on_input(widget, "cell_clicked", function(value) clicks <<- clicks + 1L)
+  widget$on("cell_clicked", function(value) clicks <<- clicks + 1L)
   events <- 0L
-  on_input(widget, "plotly_click-A", function() events <<- events + 1L)
+  widget$on("plotly_click-A", function() events <<- events + 1L)
 
   input <- function(name, value, priority = NULL) {
     kernel$frontend_send(
@@ -169,7 +169,7 @@ test_that("inputs reach callbacks, without the element id or the type", {
   expect_identical(events, 2L)
 })
 
-test_that("on_input() replaces the input's callback, unless add = TRUE", {
+test_that("$on() replaces the input's callback, unless add = TRUE", {
   kernel <- local_live_kernel()
   widget <- as_widget(fake_htmlwidget())
   withr::defer(widget$close())
@@ -185,21 +185,21 @@ test_that("on_input() replaces the input's callback, unless add = TRUE", {
   }
   called <- character()
   log <- function(what) function() called <<- c(called, what)
-  on_input(widget, "bounds", log("bounds"))
+  widget$on("bounds", log("bounds"))
 
   # As a cell that runs again.
   for (i in 1:3) {
-    on_input(widget, "zoom", log("first"))
+    widget$on("zoom", log("first"))
   }
   expect_identical(zoom(1), "first")
 
-  on_input(widget, "zoom", log("second"))
+  widget$on("zoom", log("second"))
   expect_identical(zoom(2), "second")
 
-  on_input(widget, "zoom", log("third"), add = TRUE)
+  widget$on("zoom", log("third"), add = TRUE)
   expect_identical(zoom(3), c("second", "third"))
 
-  on_input(widget, "zoom", NULL)
+  widget$on("zoom", NULL)
   expect_identical(zoom(4), character())
 
   # Other inputs keep theirs.
@@ -218,8 +218,8 @@ test_that("an error in a callback is a warning, and others still run", {
   comm <- open_view(kernel, widget$id)
 
   ran <- FALSE
-  on_input(widget, "zoom", function(value) stop("boom"))
-  on_input(widget, "zoom", function(value) ran <<- TRUE, add = TRUE)
+  widget$on("zoom", function(value) stop("boom"))
+  widget$on("zoom", function(value) ran <<- TRUE, add = TRUE)
 
   expect_warning(
     kernel$frontend_send(
@@ -340,7 +340,7 @@ test_that("broadcast() warns for a view that fails, and goes on", {
   expect_error(widget$broadcast(1), "must be a function")
 })
 
-test_that("update_widget() renders all views again, and forgets the log", {
+test_that("$update() renders all views again, and forgets the log", {
   kernel <- local_live_kernel()
   widget <- as_widget(fake_htmlwidget(list(value = 1)))
   withr::defer(widget$close())
@@ -348,7 +348,7 @@ test_that("update_widget() renders all views again, and forgets the log", {
   comm <- open_view(kernel, widget$id)
   widget$send("fake-calls", list(zoom = 5))
 
-  update_widget(widget, fake_htmlwidget(list(value = 2)))
+  widget$update(fake_htmlwidget(list(value = 2)))
 
   sent <- sent_data(kernel, comm)
   expect_identical(
@@ -409,8 +409,7 @@ test_that("as_widget() and friends check their arguments", {
   expect_identical(as_widget(widget), widget)
   expect_snapshot(error = TRUE, {
     as_widget(1)
-    on_input(1, "x", identity)
-    update_widget(widget, 1)
+    widget$update(1)
   })
 })
 

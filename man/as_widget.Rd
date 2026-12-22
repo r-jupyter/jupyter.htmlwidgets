@@ -2,69 +2,40 @@
 % Please edit documentation in R/api.R
 \name{as_widget}
 \alias{as_widget}
-\alias{on_input}
-\alias{update_widget}
-\title{Listen to a live htmlwidget, and drive it}
+\title{Keep a handle on a live htmlwidget}
 \usage{
 as_widget(x)
-
-on_input(widget, name, callback, add = FALSE)
-
-update_widget(widget, htmlwidget)
 }
 \arguments{
 \item{x}{An htmlwidget, or a \link{Widget}.}
-
-\item{widget}{A \link{Widget}.}
-
-\item{name}{The name of the input, without the htmlwidget's element id:
-\code{"bounds"} for leaflet's \verb{<id>_bounds}.}
-
-\item{callback}{A function with arguments among \code{value}, the input's
-value, and \code{view}, the \link{WidgetView} it comes from. \code{NULL} removes the
-input's callbacks.}
-
-\item{add}{If \code{FALSE}, the default, the callback replaces all the input's
-callbacks, those of \code{widget$on()} included. If \code{TRUE}, it is called
-after them.}
-
-\item{htmlwidget}{An htmlwidget.}
 }
 \value{
-\itemize{
-\item \code{as_widget()}: a \link{Widget}.
-\item \code{on_input()}, \code{update_widget()}: \code{widget}, invisibly.
-}
+A \link{Widget}.
 }
 \description{
 Printing an htmlwidget shows it live, where the notebook's frontend
 renders it. \code{as_widget()} makes a \link{Widget} from it, to keep a handle on
 it: printing the widget shows it, and every output of it is a view of the
 same widget.
+
+The handle listens to the htmlwidget, and drives it:
 \itemize{
-\item \code{on_input()} calls \code{callback} when the htmlwidget sets an input, as it
-does in Shiny: leaflet sets \code{bounds}, \code{zoom} and \code{click}, DT
-\code{rows_selected}. The widget keeps the last value of each input, in
-\verb{$inputs}. The callback replaces the one the input had, so that running
-a cell again doesn't call it twice; \code{add = TRUE} keeps both.
-\item \code{update_widget()} gives the widget a new htmlwidget, which all its
-views render.
-}
-}
-\section{Input types}{
-
-Widgets may give an input a type, as DT does for \code{cells_selected}. As in
-Shiny, the handler registered for the type with
-\code{shiny::registerInputHandler()} makes the input's value: a matrix for
-\code{cells_selected}. This needs the shiny package. DT's \code{cell_edit} is a data
-frame, as in Shiny, without it too. An input whose type has no handler
-keeps the value that the widget sent.
+\item \verb{$on()} calls a function when the htmlwidget sets an input, as it does
+in Shiny: leaflet sets \code{bounds}, \code{zoom} and \code{click}, DT
+\code{rows_selected}.
+\item \verb{$inputs} has the last value of each input.
+\item \verb{$update()} gives the widget a new htmlwidget, which all its views
+render.
+\item \verb{$close()} closes the widget.
 }
 
+See \link{Widget} for all of them, and \code{\link[=widget_session]{widget_session()}} to drive a widget
+with the proxies of its package.
+}
 \examples{
 if (requireNamespace("leaflet", quietly = TRUE)) {
   m <- as_widget(leaflet::addTiles(leaflet::leaflet()))
-  on_input(m, "bounds", function(value) str(value))
+  m$on("bounds", function(value) str(value))
   m
   m$close()
 }
