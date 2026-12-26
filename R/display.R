@@ -7,9 +7,8 @@ widget_text <-
 widget_text_no_comm <-
   "HTML widget requires a Jupyter notebook with the xeus-r kernel."
 
-# A widget is shown live where a frontend announced that it renders it,
-# through jupyterlab-frontend-capabilities, and the kernel has comms. Other
-# frontends, such as nbconvert, announce nothing.
+# A widget is shown live where a frontend announced that it renders it, and the
+# kernel has comms. Other frontends, such as nbconvert, announce nothing.
 can_show_widget <- function(mimetypes) {
   widget_mime_type %in%
     mimetypes &&
